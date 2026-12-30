@@ -6,6 +6,8 @@ import pyotp
 from django.contrib.auth.tokens import default_token_generator
 from django.core import mail
 from django.core.cache import cache
+from unittest.mock import patch
+
 from django.test import Client, RequestFactory, TestCase, override_settings
 from django.urls import reverse
 from django.utils.encoding import force_bytes
@@ -473,3 +475,97 @@ class AuthAPITests(AccountTestMixin, TestCase):
         self.assertEqual(created.json()["company"], self.company.pk)
         no_password = self.api.post("/api/v1/accounts/users/", {"email": "nopass@auth.test", "first_name": "No", "role": self.admin_role.pk}, format="json")
         self.assertEqual(no_password.status_code, 400)
+
+
+class GoogleSignInTests(AccountTestMixin, TestCase):
+    """Google OAuth sign-in and plan selection."""
+
+    def setUp(self):
+        super().setUp()
+        cache.clear()
+
+    @override_settings(GOOGLE_CLIENT_ID="test-google-id", GOOGLE_CLIENT_SECRET="test-google-secret")
+    def test_login_page_shows_google_button_when_configured(self):
+        response = self.client.get(reverse("accounts:login"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Sign in with Google")
+
+    @override_settings(GOOGLE_CLIENT_ID="", GOOGLE_CLIENT_SECRET="")
+    def test_login_page_hides_google_button_when_not_configured(self):
+        response = self.client.get(reverse("accounts:login"))
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, "Sign in with Google")
+
+    @override_settings(GOOGLE_CLIENT_ID="test-google-id", GOOGLE_CLIENT_SECRET="test-google-secret")
+    def test_google_login_redirects_to_google_consent(self):
+        response = self.client.get(reverse("accounts:google_login"))
+        self.assertEqual(response.status_code, 302)
+        self.assertIn("accounts.google.com", response["Location"])
+
+    @override_settings(GOOGLE_CLIENT_ID="test-google-id", GOOGLE_CLIENT_SECRET="test-google-secret")
+    def test_google_callback_rejects_bad_state(self):
+        response = self.client.get(reverse("accounts:google_callback"), {"state": "bad", "code": "x"})
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response["Location"], reverse("accounts:login"))
+
+    @override_settings(GOOGLE_CLIENT_ID="test-google-id", GOOGLE_CLIENT_SECRET="test-google-secret")
+    @patch("apps.accounts.views.google_fetch_userinfo")
+    @patch("apps.accounts.views.google_exchange_code")
+    def test_google_callback_new_user_goes_to_plan(self, mock_exchange, mock_userinfo):
+        mock_exchange.return_value = {"access_token": "tok"}
+        mock_userinfo.return_value = {
+            "email": "newgoogle@test.com",
+            "email_verified": True,
+            "given_name": "Neo",
+            "family_name": "User",
+        }
+        session = self.client.session
+        session["google_oauth_state"] = "state-xyz"
+        session.save()
+        response = self.client.get(reverse("accounts:google_callback"), {"state": "state-xyz", "code": "code-xyz"})
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response["Location"], reverse("accounts:google_plan"))
+        self.assertEqual(self.client.session.get("google_pending_user", {}).get("email"), "newgoogle@test.com")
+
+    @override_settings(GOOGLE_CLIENT_ID="test-google-id", GOOGLE_CLIENT_SECRET="test-google-secret")
+    def test_google_plan_requires_pending_user(self):
+        response = self.client.get(reverse("accounts:google_plan"))
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response["Location"], reverse("accounts:login"))
+
+    @override_settings(GOOGLE_CLIENT_ID="test-google-id", GOOGLE_CLIENT_SECRET="test-google-secret")
+    def test_google_plan_creates_user_and_honours_next(self):
+        from apps.billing.models import Plan
+
+        Plan.ensure_defaults()
+        plan = Plan.default()
+        session = self.client.session
+        session["google_pending_user"] = {"email": "newgoogle2@test.com", "first_name": "Neo", "last_name": "User"}
+        session["google_oauth_next"] = "/accounts/profile/"
+        session.save()
+        response = self.client.post(reverse("accounts:google_plan"), {"plan": plan.pk, "cycle": "monthly"})
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response["Location"], "/accounts/profile/")
+        user = User.objects.get(email="newgoogle2@test.com")
+        self.assertEqual(user.company.name, "Neo's Company")
+        self.assertTrue(user.email_verified)
+        self.assertEqual(str(self.client.session["_auth_user_id"]), str(user.pk))
+
+    @override_settings(GOOGLE_CLIENT_ID="test-google-id", GOOGLE_CLIENT_SECRET="test-google-secret")
+    @patch("apps.accounts.views.google_fetch_userinfo")
+    @patch("apps.accounts.views.google_exchange_code")
+    def test_google_callback_existing_user_logs_in(self, mock_exchange, mock_userinfo):
+        mock_exchange.return_value = {"access_token": "tok"}
+        mock_userinfo.return_value = {
+            "email": self.admin.email,
+            "email_verified": True,
+            "given_name": "Ada",
+            "family_name": "Admin",
+        }
+        session = self.client.session
+        session["google_oauth_state"] = "state-abc"
+        session.save()
+        response = self.client.get(reverse("accounts:google_callback"), {"state": "state-abc", "code": "code-abc"})
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response["Location"], reverse("dashboard:home"))
+        self.assertEqual(str(self.client.session["_auth_user_id"]), str(self.admin.pk))

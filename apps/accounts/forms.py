@@ -137,6 +137,24 @@ class TeamMemberForm(forms.ModelForm):
         return password
 
 
+class GooglePlanForm(forms.Form):
+    """Plan and billing cycle choice for a new Google sign-in user."""
+
+    plan = forms.ModelChoiceField(queryset=None, required=True, label="Plan", empty_label=None)
+    cycle = forms.ChoiceField(choices=[("monthly", "Monthly"), ("quarterly", "Quarterly"), ("annual", "Annual")], required=True, label="Billing cycle")
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        from apps.billing.models import Plan
+
+        Plan.ensure_defaults()
+        self.fields["plan"].queryset = Plan.objects.filter(is_active=True).order_by("sort_order", "monthly_price", "name")
+        if not self.is_bound:
+            default = Plan.default()
+            self.fields["plan"].initial = default.pk if default is not None else None
+            self.fields["cycle"].initial = "monthly"
+
+
 class TwoFactorLoginForm(TwoFactorCodeForm):
     """Form for the second login step."""
 

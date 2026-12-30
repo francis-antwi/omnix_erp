@@ -1,7 +1,10 @@
 """Authentication services: registration, login policy, CAPTCHA, 2FA, devices and tokens."""
 
 import hashlib
+import json
 import secrets
+import urllib.parse
+import urllib.request
 import uuid
 from dataclasses import dataclass
 from datetime import timedelta
@@ -364,3 +367,67 @@ def revoke_session(user: User, session_key: str) -> bool:
 def device_fingerprint(request) -> str:
     """Return a short hash of the request user agent (used in audit logs)."""
     return hashlib.sha256((request.META.get("HTTP_USER_AGENT", "") or "").encode()).hexdigest()[:16]
+
+
+# ---------------------------------------------------------- Google OAuth ----
+def google_configured() -> bool:
+    """Return True when Google client credentials are set."""
+    from django.conf import settings
+
+    return bool(getattr(settings, "GOOGLE_CLIENT_ID", "") and getattr(settings, "GOOGLE_CLIENT_SECRET", ""))
+
+
+def google_redirect_uri(request) -> str:
+    """Build the OAuth callback URL for this request."""
+    from django.urls import reverse
+
+    return request.build_absolute_uri(reverse("accounts:google_callback"))
+
+
+def google_authorization_url(request, state: str) -> str:
+    """Build the Google OAuth consent URL."""
+    from django.conf import settings
+
+    params = {
+        "client_id": settings.GOOGLE_CLIENT_ID,
+        "redirect_uri": google_redirect_uri(request),
+        "response_type": "code",
+        "scope": "openid email profile",
+        "state": state,
+        "access_type": "online",
+        "prompt": "select_account",
+    }
+    return "https://accounts.google.com/o/oauth2/v2/auth?" + urllib.parse.urlencode(params)
+
+
+def google_exchange_code(request, code: str) -> dict:
+    """Exchange an authorization code for tokens."""
+    from django.conf import settings
+
+    data = urllib.parse.urlencode(
+        {
+            "code": code,
+            "client_id": settings.GOOGLE_CLIENT_ID,
+            "client_secret": settings.GOOGLE_CLIENT_SECRET,
+            "redirect_uri": google_redirect_uri(request),
+            "grant_type": "authorization_code",
+        }
+    ).encode("utf-8")
+    req = urllib.request.Request(
+        "https://oauth2.googleapis.com/token",
+        data=data,
+        headers={"Content-Type": "application/x-www-form-urlencoded"},
+        method="POST",
+    )
+    with urllib.request.urlopen(req, timeout=20) as resp:
+        return json.loads(resp.read().decode("utf-8"))
+
+
+def google_fetch_userinfo(access_token: str) -> dict:
+    """Fetch the signed-in user's profile from Google."""
+    req = urllib.request.Request(
+        "https://www.googleapis.com/oauth2/v3/userinfo",
+        headers={"Authorization": f"Bearer {access_token}"},
+    )
+    with urllib.request.urlopen(req, timeout=20) as resp:
+        return json.loads(resp.read().decode("utf-8"))

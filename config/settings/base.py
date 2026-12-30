@@ -306,6 +306,10 @@ LOGGING = {
     },
 }
 
+# ---- Google sign-in (optional) ----
+GOOGLE_CLIENT_ID = env("GOOGLE_CLIENT_ID", "")
+GOOGLE_CLIENT_SECRET = env("GOOGLE_CLIENT_SECRET", "")
+
 AI_PROVIDER = env("AI_PROVIDER", "local")
 AI_API_KEY = env("AI_API_KEY", "")
 AI_BASE_URL = env("AI_BASE_URL", "https://api.openai.com/v1")

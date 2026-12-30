@@ -95,5 +95,13 @@
 
   <button class="btn btn-primary w-100 py-2 mt-4" type="submit"><i class="bi bi-rocket-takeoff me-1"></i>Create account</button>
 </form>
+{% if google_enabled %}
+<div class="d-flex align-items-center my-3">
+  <hr class="flex-grow-1 m-0">
+  <span class="px-2 text-muted small">or</span>
+  <hr class="flex-grow-1 m-0">
+</div>
+<a class="btn btn-outline-secondary w-100 py-2" href="{% url 'accounts:google_login' %}"><i class="bi bi-google me-1"></i>Sign up with Google</a>
+{% endif %}
 <p class="text-center small text-muted mt-4 mb-0">Already have an account? <a href="{% url 'accounts:login' %}">Sign in</a></p>
 {% endblock %}

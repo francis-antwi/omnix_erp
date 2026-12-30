@@ -20,8 +20,14 @@ from django.views.generic import FormView, TemplateView
 
 from apps.core.crud import style_form
 from apps.core.exceptions import BusinessRuleError
+from apps.accounts.services import (
+    google_configured,
+    google_authorization_url,
+    google_exchange_code,
+    google_fetch_userinfo,
+)
 
-from .forms import LoginForm, ProfileForm, RegisterForm, TwoFactorCodeForm, TwoFactorLoginForm, TwoFactorPasswordForm
+from .forms import GooglePlanForm, LoginForm, ProfileForm, RegisterForm, TwoFactorCodeForm, TwoFactorLoginForm, TwoFactorPasswordForm
 from .models import User, UserDevice
 from .services import (
     authenticate_with_policy,
@@ -78,6 +84,7 @@ class RegisterView(FormView):
         context = super().get_context_data(**kwargs)
         from django.conf import settings
 
+        context["google_enabled"] = bool(getattr(settings, "GOOGLE_CLIENT_ID", "") and getattr(settings, "GOOGLE_CLIENT_SECRET", ""))
         from apps.billing.models import Plan
 
         Plan.ensure_defaults()
@@ -114,6 +121,9 @@ class LoginView(FormView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
+        from django.conf import settings
+
+        context["google_enabled"] = bool(getattr(settings, "GOOGLE_CLIENT_ID", "") and getattr(settings, "GOOGLE_CLIENT_SECRET", ""))
         if "captcha" not in context:
             from .services import client_ip
 
@@ -151,6 +161,147 @@ class LoginView(FormView):
         device = complete_login(self.request, user, remember_me=bool(data.get("remember_me")))
         messages.success(self.request, f"Welcome back, {user.get_full_name() or user.email}.")
         next_url = self.request.POST.get("next") or self.request.GET.get("next")
+        if not next_url or not next_url.startswith("/"):
+            next_url = reverse("dashboard:home")
+        response = HttpResponseRedirect(next_url)
+        return bind_device_cookie(response, device)
+
+
+class GoogleLoginView(View):
+    """Start Google OAuth sign-in."""
+
+    def get(self, request):
+        if not google_configured():
+            messages.error(request, "Google sign-in is not configured.")
+            return redirect("accounts:login")
+        state = secrets.token_urlsafe(32)
+        request.session["google_oauth_state"] = state
+        request.session["google_oauth_next"] = request.GET.get("next") or ""
+        return redirect(google_authorization_url(request, state))
+
+
+class GoogleCallbackView(View):
+    """Handle the Google OAuth callback."""
+
+    def get(self, request):
+        if request.GET.get("error"):
+            messages.error(request, "Google sign-in was cancelled or failed.")
+            return redirect("accounts:login")
+        state = request.GET.get("state", "")
+        if not state or state != request.session.pop("google_oauth_state", None):
+            messages.error(request, "Invalid sign-in state. Try again.")
+            return redirect("accounts:login")
+        code = request.GET.get("code")
+        if not code:
+            messages.error(request, "Missing authorization code.")
+            return redirect("accounts:login")
+        try:
+            tokens = google_exchange_code(request, code)
+            userinfo = google_fetch_userinfo(tokens.get("access_token", ""))
+        except Exception:
+            messages.error(request, "Could not complete Google sign-in.")
+            return redirect("accounts:login")
+        email = (userinfo.get("email") or "").strip().lower()
+        if not email or not userinfo.get("email_verified"):
+            messages.error(request, "Google account email is not verified.")
+            return redirect("accounts:login")
+        from .models import User
+        from .services import complete_login, register_user
+
+        user = User.objects.filter(email__iexact=email).first()
+        if user is None:
+            first_name = (userinfo.get("given_name") or email.split("@")[0])[:80]
+            last_name = (userinfo.get("family_name") or "")[:80]
+            request.session["google_pending_user"] = {
+                "email": email,
+                "first_name": first_name,
+                "last_name": last_name,
+            }
+            return redirect("accounts:google_plan")
+        if not getattr(user, "is_active", True):
+            messages.error(request, "This account is disabled.")
+            return redirect("accounts:login")
+        if getattr(user, "is_locked", False):
+            messages.error(request, "This account is temporarily locked. Try again later.")
+            return redirect("accounts:login")
+        if user.two_factor_enabled:
+            request.session["pending_2fa_user_id"] = user.pk
+            request.session["pending_2fa_remember"] = True
+            return redirect("accounts:two_factor_verify")
+        device = complete_login(request, user, remember_me=True)
+        messages.success(request, f"Welcome back, {user.get_full_name() or user.email}.")
+        next_url = request.session.pop("google_oauth_next", "") or request.GET.get("next") or ""
+        if not next_url or not next_url.startswith("/"):
+            next_url = reverse("dashboard:home")
+        response = HttpResponseRedirect(next_url)
+        return bind_device_cookie(response, device)
+
+
+class GooglePlanView(FormView):
+    """Let a new Google user choose a plan before the account is created."""
+
+    template_name = "accounts/google_plan.html"
+    form_class = GooglePlanForm
+
+    def dispatch(self, request, *args, **kwargs):
+        if request.user.is_authenticated:
+            return redirect("dashboard:home")
+        if not request.session.get("google_pending_user"):
+            messages.info(request, "Sign in with Google first.")
+            return redirect("accounts:login")
+        return super().dispatch(request, *args, **kwargs)
+
+    def get_form(self, form_class=None):
+        form = super().get_form(form_class)
+        style_form(form)
+        return form
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        from django.conf import settings
+
+        from apps.billing.models import Plan
+
+        Plan.ensure_defaults()
+        context["plans"] = Plan.objects.filter(is_active=True).order_by("sort_order", "monthly_price", "name")
+        context["trial_days"] = settings.BILLING_TRIAL_DAYS
+        pending = self.request.session.get("google_pending_user") or {}
+        context["pending_name"] = pending.get("first_name") or pending.get("email")
+        return context
+
+    def form_valid(self, form):
+        pending = self.request.session.pop("google_pending_user", None)
+        if not pending:
+            messages.error(self.request, "Your Google sign-in session expired. Try again.")
+            return redirect("accounts:login")
+        data = form.cleaned_data
+        password = secrets.token_urlsafe(32)
+        try:
+            from apps.billing.models import Plan
+
+            Plan.ensure_defaults()
+            user = register_user(
+                email=pending["email"],
+                password=password,
+                first_name=pending.get("first_name", ""),
+                last_name=pending.get("last_name", ""),
+                company_name=f"{pending.get('first_name') or pending['email'].split('@')[0]}'s Company",
+                verified=True,
+                plan=data.get("plan"),
+                cycle=data.get("cycle") or "monthly",
+                request=self.request,
+            )
+        except (ValueError, BusinessRuleError) as exc:
+            messages.error(self.request, str(exc))
+            self.request.session["google_pending_user"] = pending
+            return redirect("accounts:google_plan")
+        if user.two_factor_enabled:
+            self.request.session["pending_2fa_user_id"] = user.pk
+            self.request.session["pending_2fa_remember"] = True
+            return redirect("accounts:two_factor_verify")
+        device = complete_login(self.request, user, remember_me=True)
+        messages.success(self.request, f"Welcome, {user.get_full_name() or user.email}.")
+        next_url = self.request.session.pop("google_oauth_next", "") or self.request.GET.get("next") or ""
         if not next_url or not next_url.startswith("/"):
             next_url = reverse("dashboard:home")
         response = HttpResponseRedirect(next_url)

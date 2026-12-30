@@ -1,0 +1,39 @@
+{% extends "auth_base.html" %}
+{% block title %}Choose your plan{% endblock %}
+{% block content %}
+<h1 class="h4 mb-1">Choose your plan</h1>
+<p class="text-muted small mb-4">Welcome, {{ pending_name }}. Pick a plan to start your company workspace.</p>
+<form method="post" novalidate>
+  {% csrf_token %}
+  {% if form.non_field_errors %}<div class="alert alert-danger py-2">{% for error in form.non_field_errors %}<div>{{ error }}</div>{% endfor %}</div>{% endif %}
+  <div class="mb-3">
+    <label class="form-label" for="{{ form.plan.id_for_label }}"><i class="bi bi-credit-card me-1"></i>Plan</label>
+    {{ form.plan }}
+    {% for error in form.plan.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+  </div>
+  <div class="mb-3">
+    <label class="form-label" for="{{ form.cycle.id_for_label }}"><i class="bi bi-calendar me-1"></i>Billing cycle</label>
+    {{ form.cycle }}
+    {% for error in form.cycle.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+  </div>
+  {% if plans %}
+    <div class="table-responsive erp-plan-table mb-3">
+      <table class="table table-sm small align-middle mb-0">
+        <thead><tr><th>Plan</th><th class="text-end">Monthly</th><th class="text-end">Quarterly</th><th class="text-end">Annual</th></tr></thead>
+        <tbody>
+          {% for plan in plans %}
+            <tr>
+              <td>{{ plan.name }}</td>
+              <td class="text-end">{{ plan.currency }} {{ plan.monthly_price|floatformat:2 }}</td>
+              <td class="text-end">{{ plan.currency }} {{ plan.quarterly_price|floatformat:2 }}</td>
+              <td class="text-end">{{ plan.currency }} {{ plan.annual_price|floatformat:2 }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div class="form-text mb-3"><i class="bi bi-info-circle me-1"></i>Billing starts with a {{ trial_days|default:14 }}-day trial.</div>
+  {% endif %}
+  <button class="btn btn-primary w-100 py-2" type="submit"><i class="bi bi-rocket-takeoff me-1"></i>Create workspace</button>
+</form>
+{% endblock %}
