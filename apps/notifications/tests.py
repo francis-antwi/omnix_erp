@@ -1,5 +1,8 @@
 """Notification tests: channels, providers, permissions, read state and WebSocket delivery."""
 
+import os
+from unittest import mock
+
 from asgiref.sync import async_to_sync
 from channels.layers import get_channel_layer
 from channels.testing import WebsocketCommunicator
@@ -30,6 +33,7 @@ class NotificationTests(TestCase):
         self.assertTrue(notification.is_read)
         self.assertIsNotNone(notification.read_at)
 
+    @mock.patch.dict(os.environ, {"SMS_PROVIDER": ""}, clear=False)
     def test_multi_channel_delivery_with_console_providers(self):
         preference = services.get_preference(self.user)
         preference.sms_enabled = True

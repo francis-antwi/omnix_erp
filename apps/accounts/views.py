@@ -366,11 +366,15 @@ class TwoFactorSetupView(LoginRequiredMixin, View):
         if not user.totp_secret:
             user.totp_secret = generate_totp_secret()
             user.save(update_fields=["totp_secret"])
+        code_form = TwoFactorCodeForm()
+        style_form(code_form)
+        password_form = TwoFactorPasswordForm()
+        style_form(password_form)
         context = {
             "qr": qr_for_totp(user, user.totp_secret),
             "secret": user.totp_secret,
-            "code_form": style_form(TwoFactorCodeForm()),
-            "password_form": style_form(TwoFactorPasswordForm()),
+            "code_form": code_form,
+            "password_form": password_form,
         }
         return render(request, self.template_name, context)
 
