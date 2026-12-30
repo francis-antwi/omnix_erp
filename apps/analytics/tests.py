@@ -66,6 +66,7 @@ class AnalyticsTests(TestCase):
         self.assertEqual(metrics["receivables"], 150.0)
         self.assertEqual(metrics["cash_balance"], 0.0)  # invoices are unpaid, so no cash has arrived
 
+    @override_settings(AI_PROVIDER="local")
     def test_insights_and_local_assistant(self):
         insights = services.company_insights(self.company)
         titles = [i["title"] for i in insights]
@@ -82,6 +83,7 @@ class AnalyticsTests(TestCase):
 
         self.assertIsInstance(get_ai_provider(), LocalAIProvider)
 
+    @override_settings(AI_PROVIDER="local")
     def test_summarize_report(self):
         from apps.reports.services import build_report
 
