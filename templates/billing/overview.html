@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+{% load erp %}
+{% block title %}Billing{% endblock %}
+{% block content %}
+<div class="erp-card">
+  <div class="erp-card-header flex-wrap gap-2">
+    <div>
+      <h1 class="erp-card-title"><i class="bi bi-credit-card me-2"></i>Billing</h1>
+      <div class="text-muted small mt-1">Plan, billing cycle and invoices for {{ active_company.name|default:"your company" }}.</div>
+    </div>
+  </div>
+
+  {% if not subscription %}
+    <div class="alert alert-info py-2 mb-0">No billing plan is set for this company yet. Contact the platform administrator to start a subscription.</div>
+  {% else %}
+    {% if not subscription.is_usable %}
+      <div class="alert alert-danger py-2">
+        Your subscription is not active. Access to the modules is blocked until an invoice is paid.
+        Contact the platform administrator with invoice {{ unpaid_invoices.0.number|default:"" }}.
+      </div>
+    {% elif subscription.effective_status == "trialing" %}
+      <div class="alert alert-warning py-2">
+        Trial ends on {{ subscription.current_period_end|date:"Y-m-d" }} ({{ subscription.days_left }} day(s) left).
+        Pay invoice {{ unpaid_invoices.0.number|default:"" }} to keep access.
+      </div>
+    {% elif subscription.effective_status == "cancelled" %}
+      <div class="alert alert-warning py-2">
+        This subscription is cancelled. You keep access until {{ subscription.current_period_end|date:"Y-m-d" }}.
+      </div>
+    {% endif %}
+
+    <div class="row g-3 mb-3">
+      <div class="col-sm-6 col-lg-3">
+        <div class="border rounded p-3 h-100">
+          <div class="text-muted small">Plan</div>
+          <div class="fs-5 fw-semibold">{{ subscription.plan.name }}</div>
+          <div class="small text-muted">{{ subscription.plan.description }}</div>
+          <div class="small text-muted mt-1">Seats: {{ seat_count }} of {{ user_limit|default_if_none:"unlimited" }} used</div>
+          <div class="small text-muted">Modules: {{ subscription.plan.module_summary }}</div>
+        </div>
+      </div>
+      <div class="col-sm-6 col-lg-3">
+        <div class="border rounded p-3 h-100">
+          <div class="text-muted small">Billing cycle</div>
+          <div class="fs-5 fw-semibold">{{ subscription.get_cycle_display }}</div>
+          <div class="small text-muted">{{ subscription.plan.currency }} {{ subscription.amount|floatformat:2 }} per cycle</div>
+        </div>
+      </div>
+      <div class="col-sm-6 col-lg-3">
+        <div class="border rounded p-3 h-100">
+          <div class="text-muted small">Status</div>
+          <div class="fs-5"><span class="badge {% if subscription.effective_status == 'active' %}text-bg-success{% elif subscription.effective_status == 'trialing' %}text-bg-warning{% elif subscription.effective_status == 'cancelled' %}text-bg-secondary{% else %}text-bg-danger{% endif %}">{{ subscription.status_label }}</span></div>
+          <div class="small text-muted">{% if subscription.auto_renew %}Renews automatically{% else %}Will not renew{% endif %}</div>
+        </div>
+      </div>
+      <div class="col-sm-6 col-lg-3">
+        <div class="border rounded p-3 h-100">
+          <div class="text-muted small">Current period</div>
+          <div class="fw-semibold">{{ subscription.current_period_start|date:"Y-m-d" }} to {{ subscription.current_period_end|date:"Y-m-d" }}</div>
+          <div class="small text-muted">{{ subscription.days_left }} day(s) left</div>
+        </div>
+      </div>
+    </div>
+
+    <h2 class="h6 mb-2">Invoices</h2>
+    <div class="erp-table-wrap">
+      <table class="table table-hover align-middle mb-0">
+        <thead>
+          <tr>
+            <th>Number</th>
+            <th>Billing period</th>
+            <th>Cycle</th>
+            <th class="text-end">Amount</th>
+            <th>Due</th>
+            <th>Status</th>
+            <th>Paid</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for invoice in invoices %}
+            <tr>
+              <td class="fw-semibold">{{ invoice.number }}</td>
+              <td>{{ invoice.period_start|date:"Y-m-d" }} to {{ invoice.period_end|date:"Y-m-d" }}</td>
+              <td>{{ invoice.get_cycle_display }}</td>
+              <td class="text-end">{{ invoice.currency }} {{ invoice.amount|floatformat:2 }}</td>
+              <td>{{ invoice.due_at|date:"Y-m-d" }}</td>
+              <td><span class="badge {% if invoice.status == 'paid' %}text-bg-success{% elif invoice.status == 'void' %}text-bg-secondary{% else %}text-bg-danger{% endif %}">{{ invoice.get_status_display }}</span></td>
+              <td class="small">{% if invoice.paid_at %}{{ invoice.paid_at|date:"Y-m-d H:i" }}{% if invoice.payment_method %} · {{ invoice.payment_method }}{% endif %}{% if invoice.reference %} · {{ invoice.reference }}{% endif %}{% else %}—{% endif %}</td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="7" class="text-center text-muted py-4">No invoices yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

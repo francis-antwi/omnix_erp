@@ -1,0 +1,71 @@
+{% extends "core/detail.html" %}
+{% load erp %}
+{% block title %}{{ object.name }}{% endblock %}
+{% block subtitle %}<span class="me-2">{{ object|status_badge }}</span><span class="text-muted small">{{ object.code }}{% if object.customer %} · {{ object.customer }}{% endif %}</span>{% endblock %}
+{% block actions %}
+  <a class="btn btn-outline-secondary" href="{% url 'projects_projects_list' %}"><i class="bi bi-arrow-left me-1"></i>Projects</a>
+  <a class="btn btn-outline-secondary" href="{% url 'projects_tasks_create' %}"><i class="bi bi-plus-lg me-1"></i>New task</a>
+  <a class="btn btn-primary" href="{% url 'projects_projects_update' object.pk %}"><i class="bi bi-pencil me-1"></i>Edit</a>
+{% endblock %}
+{% block detail_content %}
+<div class="row g-3 mb-3">
+  <div class="col-6 col-lg-3"><div class="erp-kpi"><div class="label">Progress</div><div class="value">{{ summary.progress }}%</div><div class="progress mt-2" style="height:6px"><div class="progress-bar" style="width: {{ summary.progress }}%"></div></div></div></div>
+  <div class="col-6 col-lg-3"><div class="erp-kpi"><div class="label">Tasks</div><div class="value">{{ summary.tasks_total }}</div><div class="hint">{{ summary.task_counts.done|default:0 }} done · {{ summary.task_counts.in_progress|default:0 }} in progress</div></div></div>
+  <div class="col-6 col-lg-3"><div class="erp-kpi"><div class="label">Hours logged</div><div class="value">{{ summary.hours_logged }}</div><div class="hint">Team time entries</div></div></div>
+  <div class="col-6 col-lg-3"><div class="erp-kpi"><div class="label">Budget</div><div class="value">{{ summary.budget|currency:object.company.currency }}</div><div class="hint">Spent {{ summary.expenses_total|currency:object.company.currency }} · Left {{ summary.budget_remaining|currency:object.company.currency }}</div></div></div>
+</div>
+
+<div class="erp-card mb-3">
+  <div class="erp-card-header"><h2 class="erp-card-title">Kanban board</h2><a class="small" href="{% url 'projects_tasks_list' %}">All tasks</a></div>
+  <div class="erp-kanban">
+    {% for column in board %}
+      <div class="erp-kanban-col">
+        <div class="d-flex justify-content-between mb-2"><strong class="small text-uppercase">{{ column.label }}</strong><span class="badge text-bg-secondary">{{ column.tasks|length }}</span></div>
+        {% for task in column.tasks %}
+          <div class="p-2 mb-2 rounded border" style="background: var(--erp-surface); border-color: var(--erp-border) !important">
+            <a href="{% url 'projects_tasks_detail' task.id %}" class="fw-semibold small">{{ task.title }}</a>
+            <div class="small text-muted">{{ task.assigned_to__first_name|default:"" }} {{ task.assigned_to__last_name|default:"" }}{% if task.due_date %} · due {{ task.due_date }}{% endif %}</div>
+            <div class="d-flex justify-content-between align-items-center mt-1"><span class="badge text-bg-{% if task.priority == 'high' or task.priority == 'critical' %}danger{% elif task.priority == 'medium' %}warning{% else %}secondary{% endif %}">{{ task.priority }}</span><span class="small text-muted">{{ task.progress }}%</span></div>
+          </div>
+        {% empty %}<div class="small text-muted">No tasks.</div>{% endfor %}
+      </div>
+    {% endfor %}
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-5">
+    <div class="erp-card h-100">
+      <div class="erp-card-header"><h2 class="erp-card-title">Milestones</h2></div>
+      <div class="erp-table-wrap">
+      <table class="table table-sm mb-0">
+        <tbody>
+          {% for milestone in milestones %}
+            <tr><td>{{ milestone.name }}</td><td class="small text-muted">{{ milestone.due_date|default:"—" }}</td><td>{{ milestone|status_badge }}</td></tr>
+          {% empty %}<tr><td class="text-muted">No milestones defined.</td></tr>{% endfor %}
+        </tbody>
+      </table>
+      </div>
+      <hr>
+      <h3 class="h6">Gantt schedule</h3>
+      <div class="erp-table-wrap">
+      <table class="table table-sm mb-0">
+        <thead><tr><th>Task</th><th>Start</th><th>Due</th></tr></thead>
+        <tbody>{% for row in gantt %}<tr><td class="small">{{ row.title }}</td><td class="small">{{ row.start|default:"—" }}</td><td class="small">{{ row.end|default:"—" }}</td></tr>{% empty %}<tr><td colspan="3" class="text-muted small">No scheduled tasks.</td></tr>{% endfor %}</tbody>
+      </table>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-7">
+    <div class="erp-card h-100">
+      <div class="erp-card-header"><h2 class="erp-card-title">Comments</h2></div>
+      {% for comment in comments %}
+        <div class="border-bottom pb-2 mb-2">
+          <div class="small fw-semibold">{% if comment.author %}{{ comment.author.get_full_name|default:comment.author.email }}{% else %}System{% endif %} <span class="text-muted fw-normal">· {{ comment.created_at|date:"Y-m-d H:i" }}</span></div>
+          <div class="small">{{ comment.body }}</div>
+        </div>
+      {% empty %}<div class="text-muted small">No comments yet. Team members add comments through the project comment API.</div>{% endfor %}
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,63 @@
+{% extends "core/detail.html" %}
+{% load erp %}
+{% block title %}{{ object.number }}{% endblock %}
+{% block subtitle %}<span class="me-2">{{ object|status_badge }}</span><span class="badge text-bg-secondary me-2">{{ object.get_priority_display }}</span><span class="text-muted small">{{ object.subject }}</span>{% endblock %}
+{% block actions %}
+  <a class="btn btn-outline-secondary" href="{% url 'helpdesk_tickets_list' %}"><i class="bi bi-arrow-left me-1"></i>Tickets</a>
+  {% if object.status != 'resolved' and object.status != 'closed' and user|has_perm:"helpdesk.update" %}
+    <form method="post" action="{% url 'helpdesk:ticket_resolve' object.pk %}">{% csrf_token %}<button class="btn btn-success" type="submit"><i class="bi bi-check2-circle me-1"></i>Resolve</button></form>
+  {% endif %}
+  {% if object.status == 'resolved' and user|has_perm:"helpdesk.update" %}
+    <form method="post" action="{% url 'helpdesk:ticket_reopen' object.pk %}">{% csrf_token %}<button class="btn btn-warning" type="submit"><i class="bi bi-arrow-counterclockwise me-1"></i>Reopen</button></form>
+  {% endif %}
+  <a class="btn btn-primary" href="{% url 'helpdesk_tickets_update' object.pk %}"><i class="bi bi-pencil me-1"></i>Edit</a>
+{% endblock %}
+{% block detail_content %}
+<div class="row g-3">
+  <div class="col-lg-8">
+    <div class="erp-card mb-3">
+      <div class="erp-card-header"><h2 class="erp-card-title">Description</h2></div>
+      <div style="white-space: pre-wrap">{{ object.description }}</div>
+      {% if object.attachment %}<div class="mt-2 small"><a href="{{ object.attachment.url }}" target="_blank" rel="noopener">Open attachment</a></div>{% endif %}
+    </div>
+    <div class="erp-card mb-3">
+      <div class="erp-card-header"><h2 class="erp-card-title">Conversation</h2><span class="badge-soft">{{ replies|length }} repl{{ replies|length|pluralize:"y,ies" }}</span></div>
+      {% for reply in replies %}
+        <div class="border-bottom pb-3 mb-3">
+          <div class="d-flex justify-content-between">
+            <strong class="small">{% if reply.author %}{{ reply.author.get_full_name|default:reply.author.email }}{% else %}System{% endif %}{% if reply.is_internal %} <span class="badge text-bg-warning">Internal note</span>{% endif %}</strong>
+            <span class="small text-muted">{{ reply.created_at|date:"Y-m-d H:i" }}</span>
+          </div>
+          <div class="mt-1" style="white-space: pre-wrap">{{ reply.body }}</div>
+          {% if reply.attachment %}<div class="small mt-1"><a href="{{ reply.attachment.url }}" target="_blank" rel="noopener">Attachment</a></div>{% endif %}
+        </div>
+      {% empty %}<div class="text-muted small">No replies yet.</div>{% endfor %}
+    </div>
+    {% if user|has_perm:"helpdesk.update" %}
+      <div class="erp-card">
+        <h2 class="erp-card-title mb-3">Add a reply</h2>
+        <form method="post" action="{% url 'helpdesk:ticket_reply' object.pk %}" enctype="multipart/form-data">
+          {% csrf_token %}
+          <textarea class="form-control mb-2" name="body" rows="4" placeholder="Write your reply..." required></textarea>
+          <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <div class="form-check"><input class="form-check-input" type="checkbox" name="is_internal" id="is_internal"><label class="form-check-label small" for="is_internal">Internal note (hidden from the requester)</label></div>
+            <button class="btn btn-primary btn-sm" type="submit"><i class="bi bi-send me-1"></i>Send reply</button>
+          </div>
+        </form>
+      </div>
+    {% endif %}
+  </div>
+  <div class="col-lg-4">
+    <div class="erp-card">
+      <h2 class="erp-card-title mb-3">Ticket details</h2>
+      <div class="d-flex justify-content-between small mb-1"><span>Requester</span><strong>{{ object.requester_name }}</strong></div>
+      {% if object.requester_email %}<div class="d-flex justify-content-between small mb-1"><span>Email</span><span>{{ object.requester_email }}</span></div>{% endif %}
+      <div class="d-flex justify-content-between small mb-1"><span>Category</span><span>{{ object.category|default:"—" }}</span></div>
+      <div class="d-flex justify-content-between small mb-1"><span>Assigned to</span><span>{% if object.assigned_to %}{{ object.assigned_to.get_full_name|default:object.assigned_to.email }}{% else %}Unassigned{% endif %}</span></div>
+      <div class="d-flex justify-content-between small mb-1"><span>Due at</span><span>{{ object.due_at|date:"Y-m-d H:i"|default:"—" }}</span></div>
+      <div class="d-flex justify-content-between small mb-1"><span>Resolved at</span><span>{{ object.resolved_at|date:"Y-m-d H:i"|default:"—" }}</span></div>
+      <div class="d-flex justify-content-between small"><span>Created</span><span>{{ object.created_at|date:"Y-m-d H:i" }}</span></div>
+    </div>
+  </div>
+</div>
+{% endblock %}

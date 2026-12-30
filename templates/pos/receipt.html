@@ -1,0 +1,48 @@
+{% extends "print/thermal.html" %}
+{% load erp %}
+{% block title %}Receipt {{ order.number }}{% endblock %}
+{% block back_link %}<a href="{% url 'pos:terminal' %}">POS terminal</a>{% endblock %}
+{% block receipt %}
+  <div class="center">
+    <div class="brand">{{ company.name }}</div>
+    {% if company.address %}<div>{{ company.address|linebreaksbr }}</div>{% endif %}
+    {% if company.city or company.state or company.country %}
+      <div>{% if company.city %}{{ company.city }}{% endif %}{% if company.state %}{% if company.city %}, {% endif %}{{ company.state }}{% endif %}{% if company.country %}{% if company.city or company.state %} &middot; {% endif %}{{ company.country }}{% endif %}</div>
+    {% endif %}
+    {% if company.phone or company.email %}
+      <div>{% if company.phone %}{{ company.phone }}{% endif %}{% if company.phone and company.email %} &middot; {% endif %}{% if company.email %}{{ company.email }}{% endif %}</div>
+    {% endif %}
+    {% if company.tax_id %}<div>Tax ID: {{ company.tax_id }}</div>{% endif %}
+  </div>
+  <hr class="rule">
+  <div class="heading">RECEIPT</div>
+  <hr class="rule">
+  <div class="line"><span>Receipt</span><span>{{ order.number }}</span></div>
+  {% if order.invoice %}<div class="line"><span>Invoice</span><span>{{ order.invoice.number }}</span></div>{% endif %}
+  <div class="line"><span>Date</span><span>{{ order.created_at|date:"d M Y, H:i" }}</span></div>
+  <div class="line"><span>Session</span><span>{{ order.session.number }}</span></div>
+  <div class="line"><span>Cashier</span><span>{% if cashier %}{{ cashier.get_full_name|default:cashier.email }}{% else %}—{% endif %}</span></div>
+  {% if order.customer %}<div class="line"><span>Customer</span><span>{{ order.customer.name }}</span></div>{% endif %}
+  <hr class="rule">
+  {% for item in items %}
+    <div class="item">
+      <div class="item-name">{{ item.product.name }}</div>
+      <div class="item-row"><span>{{ item.quantity|floatformat:"-2" }} x {{ item.unit_price|currency:company.currency }}</span><span>{{ item.line_total|currency:company.currency }}</span></div>
+    </div>
+  {% empty %}
+    <div class="center">No items.</div>
+  {% endfor %}
+  <hr class="rule">
+  <div class="line"><span>Subtotal</span><span>{{ order.subtotal|currency:company.currency }}</span></div>
+  {% if order.tax_amount %}<div class="line"><span>Tax</span><span>{{ order.tax_amount|currency:company.currency }}</span></div>{% endif %}
+  <div class="line total-row"><span>TOTAL</span><span>{{ order.total|currency:company.currency }}</span></div>
+  <hr class="rule">
+  <div class="line"><span>Payment</span><span>{{ order.get_payment_method_display }}</span></div>
+  {% if order.payment_method == "cash" %}
+    <div class="line"><span>Tendered</span><span>{{ order.amount_tendered|currency:company.currency }}</span></div>
+    <div class="line"><span>Change</span><span>{{ order.change_amount|currency:company.currency }}</span></div>
+  {% endif %}
+  <hr class="rule">
+  <div class="footer">Thank you for your business.</div>
+  <div class="footer">Receipt {{ order.number }} &middot; {{ order.created_at|date:"d M Y" }}</div>
+{% endblock %}

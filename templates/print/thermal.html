@@ -1,0 +1,80 @@
+{% load erp %}<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Receipt{% endblock %}</title>
+  <style>
+    :root {
+      --paper: {{ paper_width|default:80 }}mm;
+      --pad: {% if paper_width == 58 %}2mm{% else %}3mm{% endif %};
+    }
+    @page { size: {{ paper_width|default:80 }}mm auto; margin: 0; }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; background: #e5e7eb; }
+    body {
+      font-family: "Courier New", Courier, ui-monospace, monospace;
+      font-size: {% if paper_width == 58 %}10px{% else %}12px{% endif %};
+      line-height: 1.35;
+      color: #000;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    /* Screen-only controls; hidden when printing. */
+    .receipt-actions {
+      display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center;
+      padding: 14px 12px; font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    }
+    .receipt-actions .hint { width: 100%; text-align: center; font-size: 12px; color: #475569; }
+    .receipt-actions a, .receipt-actions button {
+      font: inherit; font-size: 13px; font-weight: 600; padding: 6px 12px; border-radius: 8px;
+      border: 1px solid #cbd5e1; background: #fff; color: #0f172a; text-decoration: none; cursor: pointer;
+    }
+    .receipt-actions a:hover, .receipt-actions button:hover { border-color: #94a3b8; }
+    .receipt-actions .primary { background: #1a73e8; border-color: #1a73e8; color: #fff; }
+    .receipt-actions .active { background: #0f172a; border-color: #0f172a; color: #fff; }
+
+    /* Thermal receipt: fixed narrow paper, black on white. */
+    .receipt {
+      width: var(--paper); max-width: 100%; margin: 0 auto 24px; padding: var(--pad);
+      background: #fff; color: #000; overflow-wrap: anywhere;
+    }
+    .receipt .center { text-align: center; }
+    .receipt .brand { font-size: 1.3em; font-weight: 700; letter-spacing: .03em; margin: 0 0 2px; }
+    .receipt .heading { font-weight: 700; letter-spacing: .18em; text-align: center; margin: 4px 0; }
+    .receipt .rule { border: 0; border-top: 1px dashed #000; margin: 6px 0; }
+    .receipt .line { display: flex; justify-content: space-between; gap: 8px; }
+    .receipt .line span:last-child { text-align: right; }
+    .receipt .item { margin-bottom: 4px; }
+    .receipt .item-name { font-weight: 700; }
+    .receipt .item-row { display: flex; justify-content: space-between; gap: 8px; }
+    .receipt .total-row { font-weight: 700; font-size: 1.15em; }
+    .receipt .footer { text-align: center; margin-top: 8px; }
+    @media print {
+      html, body { background: #fff; }
+      .receipt-actions { display: none !important; }
+      .receipt { width: auto; max-width: none; margin: 0; padding: var(--pad); }
+    }
+  </style>
+</head>
+<body>
+  <div class="receipt-actions no-print">
+    <button class="primary" type="button" onclick="window.print()">Print receipt</button>
+    <span>Paper:</span>
+    <a href="?width=58{% if autoprint %}&amp;autoprint=1{% endif %}" class="{% if paper_width == 58 %}active{% endif %}">58 mm</a>
+    <a href="?width=80{% if autoprint %}&amp;autoprint=1{% endif %}" class="{% if paper_width != 58 %}active{% endif %}">80 mm</a>
+    {% block back_link %}{% endblock %}
+    <div class="hint">Set your thermal printer paper to the same width. The print dialog picks the receipt width from the page size.</div>
+  </div>
+  <div class="receipt">
+    {% block receipt %}{% endblock %}
+  </div>
+  {% if autoprint %}
+  <script>
+    window.addEventListener("load", function () {
+      window.setTimeout(function () { window.print(); }, 300);
+    });
+  </script>
+  {% endif %}
+</body>
+</html>

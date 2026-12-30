@@ -1,0 +1,177 @@
+{% extends "base.html" %}
+{% load erp %}
+{% block title %}Analytics{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+  <div>
+    <h1 class="h4 mb-1"><i class="bi bi-graph-up-arrow me-2"></i>Analytics</h1>
+    <div class="text-muted small">{{ active_company.name }} · live company data</div>
+  </div>
+  <div class="d-flex gap-2">
+    <a class="btn btn-primary btn-sm" href="{% url 'analytics:assistant' %}"><i class="bi bi-stars me-1"></i>AI Assistant</a>
+    <a class="btn btn-outline-secondary btn-sm" href="{% url 'reports:builder' %}"><i class="bi bi-file-earmark-bar-graph me-1"></i>Report Builder</a>
+  </div>
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-sm-6 col-xl-3"><div class="erp-kpi"><div class="label">Revenue</div><div class="value">{{ metrics.revenue|currency:active_company.currency }}</div><div class="hint">Posted invoices</div></div></div>
+  <div class="col-sm-6 col-xl-3"><div class="erp-kpi"><div class="label">Net profit</div><div class="value">{{ metrics.profit|currency:active_company.currency }}</div><div class="hint">Expenses {{ metrics.expenses|currency:active_company.currency }}</div></div></div>
+  <div class="col-sm-6 col-xl-3"><div class="erp-kpi"><div class="label">Receivables</div><div class="value">{{ metrics.receivables|currency:active_company.currency }}</div><div class="hint">{{ metrics.overdue_invoices }} overdue invoice(s)</div></div></div>
+  <div class="col-sm-6 col-xl-3"><div class="erp-kpi"><div class="label">Headcount</div><div class="value">{{ hr.headcount }}</div><div class="hint">{{ hr.leave_pending }} pending leave</div></div></div>
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-lg-7">
+    <div class="erp-card h-100">
+      <div class="erp-card-header"><h2 class="erp-card-title">Revenue history and forecast</h2><span class="badge-soft">{{ forecast.method|enum_label }}</span></div>
+      <div class="erp-chart"><canvas id="forecast-chart"></canvas></div>
+      <div class="erp-table-wrap mt-3">
+      <table class="table table-sm mb-0">
+        <thead><tr><th>Month</th><th class="text-end">Forecast</th></tr></thead>
+        <tbody>{% for row in forecast.forecast %}<tr><td>{{ row.month }}</td><td class="text-end">{{ row.value|currency:active_company.currency }}</td></tr>{% endfor %}</tbody>
+      </table>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <div class="erp-card h-100">
+      <div class="erp-card-header"><h2 class="erp-card-title">Expense analysis</h2><span class="badge-soft">Total {{ expense.total|currency:active_company.currency }}</span></div>
+      {% for row in expense.by_category %}
+        <div class="mb-2">
+          <div class="d-flex justify-content-between small"><span>{{ row.code }} {{ row.name }}</span><strong>{{ row.amount|currency:active_company.currency }}</strong></div>
+          <div class="progress" style="height:6px"><div class="progress-bar" style="width: {{ row.amount|pct:expense.total }}%"></div></div>
+        </div>
+      {% empty %}<div class="text-muted small">No posted expenses yet.</div>{% endfor %}
+      <hr>
+      <h3 class="h6">Monthly expenses</h3>
+      <div class="erp-table-wrap">
+      <table class="table table-sm mb-0">
+        <tbody>{% for row in expense.monthly %}<tr><td>{{ row.month }}</td><td class="text-end">{{ row.value|currency:active_company.currency }}</td></tr>{% endfor %}</tbody>
+      </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-lg-6">
+    <div class="erp-card h-100">
+      <div class="erp-card-header"><h2 class="erp-card-title">Inventory demand forecast</h2><span class="badge-soft">Last 180 days</span></div>
+      <div class="erp-table-wrap">
+        <table class="table table-sm mb-0 analytics-demand-table">
+          <thead><tr><th>Product</th><th class="text-end">On hand</th><th class="text-end">Daily use</th><th class="text-end">Days cover</th><th class="text-end">Suggested order</th></tr></thead>
+          <tbody>
+            {% for item in inventory.items %}
+              <tr>
+                <td class="text-nowrap">{{ item.product }}<div class="small text-muted">{{ item.sku }}</div></td>
+                <td class="text-end text-nowrap">{{ item.on_hand }}</td>
+                <td class="text-end text-nowrap">{{ item.avg_daily_demand }}</td>
+                <td class="text-end text-nowrap">{% if item.days_of_cover is not None %}{{ item.days_of_cover }}{% else %}—{% endif %}</td>
+                <td class="text-end text-nowrap fw-semibold">{{ item.suggested_order }}</td>
+              </tr>
+            {% empty %}<tr><td colspan="5" class="text-muted text-center py-3">No goods with stock data yet.</td></tr>{% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="erp-card h-100">
+      <div class="erp-card-header"><h2 class="erp-card-title">HR analytics</h2></div>
+      <div class="row g-3">
+        <div class="col-6"><div class="small text-muted">Active employees</div><div class="h5 mb-0">{{ hr.headcount }}</div></div>
+        <div class="col-6"><div class="small text-muted">30-day attendance</div><div class="h5 mb-0">{% if hr.attendance_rate is not None %}{{ hr.attendance_rate }}%{% else %}—{% endif %}</div></div>
+        <div class="col-6"><div class="small text-muted">Pending leave</div><div class="h5 mb-0">{{ hr.leave_pending }}</div></div>
+        <div class="col-6"><div class="small text-muted">Open job openings</div><div class="h5 mb-0">{{ hr.open_openings }}</div></div>
+        <div class="col-6"><div class="small text-muted">Applicants</div><div class="h5 mb-0">{{ hr.applicants }}</div></div>
+        <div class="col-6"><div class="small text-muted">Approved upcoming leave</div><div class="h5 mb-0">{{ hr.leave_approved_upcoming }}</div></div>
+      </div>
+      <hr>
+      <h3 class="h6">Headcount by department</h3>
+      <div class="erp-table-wrap">
+      <table class="table table-sm mb-0">
+        <tbody>{% for row in hr.by_department %}<tr><td>{{ row.department }}</td><td class="text-end">{{ row.count }}</td></tr>{% empty %}<tr><td class="text-muted">No employees yet.</td></tr>{% endfor %}</tbody>
+      </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="erp-card">
+  <div class="erp-card-header"><h2 class="erp-card-title">Insights</h2></div>
+  <div class="row g-3">
+    {% for insight in insights %}
+      <div class="col-md-6 col-xl-4">
+        <div class="erp-insight">
+          <span class="badge text-bg-{{ insight.level }} mb-2">{{ insight.title }}</span>
+          <div class="small">{{ insight.body }}</div>
+        </div>
+      </div>
+    {% empty %}<div class="text-muted">No insights computed yet.</div>{% endfor %}
+  </div>
+</div>
+
+{{ forecast.history|json_script:"forecast-history" }}
+{{ forecast.forecast|json_script:"forecast-future" }}
+{% endblock %}
+{% block vendor_js %}<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.5/dist/chart.umd.min.js" defer></script>{% endblock %}
+{% block extra_js %}
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+  const history = JSON.parse(document.getElementById("forecast-history").textContent);
+  const future = JSON.parse(document.getElementById("forecast-future").textContent);
+  const canvas = document.getElementById("forecast-chart");
+  const symbol = "{{ active_company.currency|escapejs }} ";
+  const labels = history.map((r) => r.month).concat(future.map((r) => r.month));
+  const actual = history.map((r) => r.value).concat(future.map(() => null));
+  const predicted = history.map((r, i) => (i === history.length - 1 ? r.value : null)).concat(future.map((r) => r.value));
+  function build() {
+    if (!canvas || !window.Chart) return;
+    if (Chart.getChart(canvas)) Chart.getChart(canvas).destroy();
+    const styles = getComputedStyle(document.documentElement);
+    const root = document.documentElement;
+    const dark = root.getAttribute("data-theme") === "dark";
+    const text = styles.getPropertyValue("--erp-text").trim();
+    const muted = styles.getPropertyValue("--erp-muted").trim();
+    const line = styles.getPropertyValue("--erp-primary").trim() || "#4F46E5";
+    const fillHex = line.charAt(0) === "#" ? line : "#4F46E5";
+    const digits = fillHex.length === 4 ? fillHex.replace(/([0-9a-f])/gi, "$1$1").slice(1) : fillHex.slice(1);
+    const num = parseInt(digits, 16);
+    const fill = "rgba(" + ((num >> 16) & 255) + "," + ((num >> 8) & 255) + "," + (num & 255) + "," + (dark ? "0.18" : "0.1") + ")";
+    const forecastLine = dark ? "#A78BFA" : "#8B5CF6";
+    const grid = dark ? "rgba(255,255,255,.07)" : "rgba(17,24,39,.07)";
+    Chart.defaults.font.family = "'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif";
+    Chart.defaults.font.size = 11;
+    new Chart(canvas, {
+      type: "line",
+      data: { labels, datasets: [
+        { label: "Actual revenue", data: actual, borderColor: line, backgroundColor: fill, borderWidth: 2, tension: .35, spanGaps: false, pointRadius: 0, pointHoverRadius: 4, fill: true },
+        { label: "Forecast", data: predicted, borderColor: forecastLine, borderWidth: 2, tension: .35, spanGaps: true, pointRadius: 0, pointHoverRadius: 4 },
+      ] },
+      options: {
+        responsive: true, maintainAspectRatio: false, interaction: { mode: "index", intersect: false },
+        plugins: {
+          legend: { display: true, position: "top", align: "end", labels: { color: muted, usePointStyle: true, pointStyle: "rectRounded", boxWidth: 8, boxHeight: 8, padding: 14, font: { size: 11, weight: 500 } } },
+          tooltip: { backgroundColor: "#111827", titleColor: "#F9FAFB", bodyColor: "#E5E7EB", padding: 10, cornerRadius: 8, boxPadding: 4, usePointStyle: true, callbacks: { label: (c) => " " + c.dataset.label + ": " + symbol + Number(c.raw || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) } },
+        },
+        scales: {
+          x: { ticks: { color: muted, font: { size: 11 } }, grid: { display: false }, border: { display: false } },
+          y: {
+            beginAtZero: true,
+            afterBuildTicks: (axis) => {
+              const step = Math.ceil(axis.ticks.length / 5);
+              const zero = Math.max(0, axis.ticks.findIndex((t) => t.value === 0));
+              if (step > 1) axis.ticks = axis.ticks.filter((_, i) => (i - zero) % step === 0);
+            },
+            ticks: { color: muted, font: { size: 11 }, padding: 8, callback: (v) => { const n = Number(v); const abs = Math.abs(n); return (n < 0 ? "-" : "") + symbol + Intl.NumberFormat(undefined, { notation: abs >= 1000 ? "compact" : "standard", maximumFractionDigits: 2 }).format(abs); } },
+            grid: { color: grid, drawTicks: false }, border: { display: false },
+          },
+        },
+      },
+    });
+  }
+  build();
+  document.addEventListener("erp:theme-changed", build);
+});
+</script>
+{% endblock %}

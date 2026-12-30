@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% load erp %}
+{% block title %}{{ app_title }}{% endblock %}
+{% block content %}
+<div class="erp-card">
+  <div class="erp-card-header flex-wrap gap-2">
+    <div>
+      <h1 class="erp-page-title"><i class="bi {{ app_icon }} me-2"></i>{{ app_title }}</h1>
+      {% if app_description %}<div class="erp-page-sub">{{ app_description }}</div>{% endif %}
+    </div>
+    <a class="btn btn-sm btn-outline-secondary" href="{% url 'dashboard:home' %}"><i class="bi bi-arrow-left me-1"></i>Dashboard</a>
+  </div>
+  <div class="erp-hub-grid">
+    {% for card in cards %}
+      <a class="erp-hub-card" href="{{ card.url }}">
+        <span class="erp-hub-icon"><i class="bi {{ card.icon }}"></i></span>
+        <span class="erp-hub-body">
+          <span class="erp-hub-title">{{ card.label }}</span>
+          {% if card.description %}<span class="erp-hub-desc">{{ card.description }}</span>{% endif %}
+        </span>
+        <i class="bi bi-arrow-right erp-hub-arrow"></i>
+      </a>
+    {% empty %}
+      <div class="text-center text-muted py-4">No screens are open for your role in this app.</div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

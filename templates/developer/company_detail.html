@@ -1,0 +1,155 @@
+{% extends "base.html" %}
+{% block title %}{{ company.name }} · Developer{% endblock %}
+{% block content %}
+<div class="erp-card">
+  <div class="erp-card-header flex-wrap gap-2">
+    <div>
+      <h1 class="erp-card-title"><i class="bi bi-buildings me-2"></i>{{ company.name }}</h1>
+      <div class="text-muted small mt-1">{{ company.slug }}{% if company.email %} · {{ company.email }}{% endif %} · {{ user_count }} user(s)</div>
+    </div>
+    <div class="d-flex gap-2 flex-wrap">
+      <a class="btn btn-sm btn-outline-secondary" href="{% url 'developer:companies' %}"><i class="bi bi-arrow-left me-1"></i>All companies</a>
+      <form method="post" class="d-inline">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="toggle_company">
+        <button class="btn btn-sm btn-outline-{% if company.is_active %}danger{% else %}success{% endif %}" type="submit">{% if company.is_active %}Deactivate company{% else %}Activate company{% endif %}</button>
+      </form>
+    </div>
+  </div>
+  {% include "developer/_nav.html" %}
+
+  <div class="row g-3">
+    <div class="col-lg-6">
+      <h2 class="h6 mb-2">Subscription</h2>
+      {% if subscription %}
+        <div class="border rounded p-3 mb-3">
+          <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-2">
+            <div>
+              <div class="fs-5 fw-semibold">{{ subscription.plan.name }}</div>
+              <div class="small text-muted">{{ subscription.get_cycle_display }} · {{ subscription.plan.currency }} {{ subscription.amount|floatformat:2 }} per cycle</div>
+            </div>
+            <span class="badge {% if subscription.is_usable %}text-bg-success{% else %}text-bg-danger{% endif %}">{{ subscription.status_label }}</span>
+          </div>
+          <div class="small mb-3">Current period: <strong>{{ subscription.current_period_start|date:"Y-m-d" }}</strong> to <strong>{{ subscription.current_period_end|date:"Y-m-d" }}</strong> ({{ subscription.days_left }} day(s) left). {% if subscription.auto_renew %}Renews automatically.{% else %}Will not renew.{% endif %}</div>
+          <form method="post" class="row g-2 align-items-end">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="change_plan">
+            <div class="col-12 col-sm-5">
+              <label class="form-label small" for="{{ sub_form.plan.id_for_label }}">Plan</label>{{ sub_form.plan }}
+            </div>
+            <div class="col-12 col-sm-4">
+              <label class="form-label small" for="{{ sub_form.cycle.id_for_label }}">Billing cycle</label>{{ sub_form.cycle }}
+            </div>
+            <div class="col-12 col-sm-3">
+              <button class="btn btn-sm btn-outline-primary w-100" type="submit">Save plan</button>
+            </div>
+          </form>
+          <div class="d-flex gap-2 flex-wrap mt-3">
+            <form method="post">
+              {% csrf_token %}
+              <input type="hidden" name="action" value="renew">
+              <button class="btn btn-sm btn-outline-secondary" type="submit"><i class="bi bi-arrow-repeat me-1"></i>Create next invoice</button>
+            </form>
+            <form method="post">
+              {% csrf_token %}
+              <input type="hidden" name="action" value="toggle_auto_renew">
+              {% if subscription.auto_renew %}
+                <button class="btn btn-sm btn-outline-warning" type="submit"><i class="bi bi-pause-circle me-1"></i>Stop auto renewal</button>
+              {% else %}
+                <button class="btn btn-sm btn-outline-success" type="submit"><i class="bi bi-arrow-repeat me-1"></i>Start auto renewal</button>
+              {% endif %}
+            </form>
+            {% if subscription.status == "cancelled" %}
+              <form method="post">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="reactivate">
+                <button class="btn btn-sm btn-outline-success" type="submit">Reactivate</button>
+              </form>
+            {% else %}
+              <form method="post">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="cancel">
+                <button class="btn btn-sm btn-outline-danger" type="submit">Cancel subscription</button>
+              </form>
+            {% endif %}
+          </div>
+        </div>
+      {% else %}
+        <div class="border rounded p-3 mb-3">
+          <div class="text-muted small mb-2">This company has no subscription yet. Start one with monthly, quarterly or annual billing. An unpaid invoice is created; mark it paid to activate.</div>
+          <form method="post" class="row g-2 align-items-end">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="start">
+            <div class="col-12 col-sm-5">
+              <label class="form-label small" for="{{ sub_form.plan.id_for_label }}">Plan</label>{{ sub_form.plan }}
+            </div>
+            <div class="col-12 col-sm-4">
+              <label class="form-label small" for="{{ sub_form.cycle.id_for_label }}">Billing cycle</label>{{ sub_form.cycle }}
+            </div>
+            <div class="col-12 col-sm-3">
+              <button class="btn btn-sm btn-primary w-100" type="submit">Start</button>
+            </div>
+          </form>
+        </div>
+      {% endif %}
+
+      <h2 class="h6 mb-2">Invoices</h2>
+      <div class="erp-table-wrap">
+        <table class="table table-sm align-middle mb-0">
+          <thead><tr><th>Number</th><th>Period</th><th class="text-end">Amount</th><th>Status</th><th>Action</th></tr></thead>
+          <tbody>
+            {% for invoice in invoices %}
+              <tr>
+                <td class="fw-semibold">{{ invoice.number }}<div class="small text-muted fw-normal">{{ invoice.get_cycle_display }}</div></td>
+                <td class="small">{{ invoice.period_start|date:"Y-m-d" }}<br>to {{ invoice.period_end|date:"Y-m-d" }}</td>
+                <td class="text-end">{{ invoice.currency }} {{ invoice.amount|floatformat:2 }}</td>
+                <td>
+                  <span class="badge {% if invoice.status == 'paid' %}text-bg-success{% elif invoice.status == 'void' %}text-bg-secondary{% else %}text-bg-danger{% endif %}">{{ invoice.get_status_display }}</span>
+                  {% if invoice.paid_at %}<div class="small text-muted">{{ invoice.paid_at|date:"Y-m-d" }}{% if invoice.reference %} · {{ invoice.reference }}{% endif %}</div>{% endif %}
+                </td>
+                <td>
+                  {% if invoice.status == "unpaid" %}
+                    <form method="post" class="d-flex gap-1 flex-wrap">
+                      {% csrf_token %}
+                      <input type="hidden" name="action" value="pay_invoice">
+                      <input type="hidden" name="invoice_id" value="{{ invoice.pk }}">
+                      <input class="form-control form-control-sm" style="max-width:110px" type="text" name="payment_method" value="Manual" aria-label="Payment method">
+                      <input class="form-control form-control-sm" style="max-width:120px" type="text" name="reference" placeholder="Reference" aria-label="Payment reference">
+                      <button class="btn btn-sm btn-success" type="submit">Mark paid</button>
+                    </form>
+                  {% else %}
+                    <span class="small text-muted">—</span>
+                  {% endif %}
+                </td>
+              </tr>
+            {% empty %}
+              <tr><td colspan="5" class="text-center text-muted py-3">No invoices yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="col-lg-6">
+      <h2 class="h6 mb-2">Users in this company</h2>
+      <div class="erp-table-wrap">
+        <table class="table table-sm align-middle mb-0">
+          <thead><tr><th>User</th><th>Role</th><th>Status</th><th></th></tr></thead>
+          <tbody>
+            {% for item in users %}
+              <tr>
+                <td>{{ item.get_full_name|default:item.email }}<div class="small text-muted">{{ item.email }}</div></td>
+                <td>{{ item.role.name|default:"—" }}</td>
+                <td>{% if item.is_active %}<span class="badge text-bg-success">Active</span>{% else %}<span class="badge text-bg-danger">Inactive</span>{% endif %}</td>
+                <td class="text-end"><a class="btn btn-sm btn-outline-secondary" href="{% url 'developer:user_edit' item.pk %}">Edit</a></td>
+              </tr>
+            {% empty %}
+              <tr><td colspan="4" class="text-center text-muted py-3">This company has no users.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,121 @@
+{% extends "base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<nav aria-label="breadcrumb" class="mb-3">
+  <ol class="breadcrumb mb-0 small">
+    <li class="breadcrumb-item"><a href="{% url 'dashboard:home' %}">Dashboard</a></li>
+    <li class="breadcrumb-item"><a href="{% url 'inventory_stock_list' %}">Inventory</a></li>
+    <li class="breadcrumb-item active">{{ title }}</li>
+  </ol>
+</nav>
+
+<datalist id="erp-product-options">
+  {% for product in products %}
+    <option value="{{ product.sku }}" label="{{ product.name }}{% if product.barcode %} · {{ product.barcode }}{% endif %}" data-track="{% if product.track_batches %}1{% else %}0{% endif %}"></option>
+    {% if product.name and product.name != product.sku %}
+      <option value="{{ product.name }}" label="{{ product.sku }}" data-track="{% if product.track_batches %}1{% else %}0{% endif %}"></option>
+    {% endif %}
+    {% if product.barcode %}
+      <option value="{{ product.barcode }}" label="{{ product.sku }} · {{ product.name }}" data-track="{% if product.track_batches %}1{% else %}0{% endif %}"></option>
+    {% endif %}
+  {% endfor %}
+</datalist>
+<datalist id="stock-adjust-reasons">
+  {% for reason in adjust_reasons %}<option value="{{ reason }}"></option>{% endfor %}
+</datalist>
+
+<div class="erp-card" style="max-width: 860px">
+  <div class="erp-card-header">
+    <div>
+      <h1 class="erp-card-title"><i class="bi {{ icon }} me-2"></i>{{ title }}</h1>
+      <div class="text-muted small mt-1">{{ subtitle }}</div>
+    </div>
+  </div>
+
+  <div class="alert alert-light border small d-flex gap-2 align-items-start mb-3">
+    <i class="bi bi-keyboard mt-1"></i>
+    <div>
+      Type a product SKU, name or barcode, or pick a product from the list. Use <kbd>Tab</kbd> to move between fields and press <kbd>Enter</kbd> to save. Fields marked <span class="text-danger">*</span> are required.
+    </div>
+  </div>
+
+  <form method="post" novalidate id="stock-entry-form" autocomplete="off">
+    {% csrf_token %}
+    {% if form.non_field_errors %}
+      <div class="alert alert-danger py-2" role="alert">
+        {% for error in form.non_field_errors %}<div>{{ error }}</div>{% endfor %}
+      </div>
+    {% endif %}
+    {% for hidden in form.hidden_fields %}{{ hidden }}{% endfor %}
+    <div class="row g-3">
+      {% for field in form.visible_fields %}
+        <div class="{% if field.field.widget.input_type == 'textarea' %}col-12{% else %}col-md-6{% endif %}">
+          <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %} <span class="text-danger">*</span>{% endif %}</label>
+          {{ field }}
+          {% if field.name == "product" %}
+            <div class="form-text" id="product-track-hint">Products that track batches need a batch number below.</div>
+          {% endif %}
+          {% if field.name == "batch_number" %}
+            <div class="form-text text-warning-emphasis d-none" id="batch-required-hint"><i class="bi bi-exclamation-circle me-1"></i>This product tracks batches. Enter the batch number.</div>
+          {% endif %}
+          {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
+          {% for error in field.errors %}<div class="text-danger small mt-1" role="alert">{{ error }}</div>{% endfor %}
+        </div>
+      {% endfor %}
+    </div>
+    <div class="d-flex gap-2 mt-4 flex-wrap">
+      <button class="btn btn-primary" type="submit" id="stock-entry-submit"><i class="bi bi-check2 me-1"></i>{{ submit_label }}</button>
+      <a class="btn btn-outline-secondary" href="{{ cancel_url }}">Cancel</a>
+      <a class="btn btn-link ms-auto" href="{{ movements_url }}"><i class="bi bi-clock-history me-1"></i>Stock movements</a>
+    </div>
+  </form>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>
+  (function () {
+    var productInput = document.getElementById("id_product");
+    var batchInput = document.getElementById("id_batch_number");
+    var batchHint = document.getElementById("batch-required-hint");
+    var options = Array.prototype.slice.call(document.querySelectorAll("#erp-product-options option"));
+
+    function findOption(value) {
+      var needle = (value || "").trim().toLowerCase();
+      if (!needle) return null;
+      for (var i = 0; i < options.length; i += 1) {
+        if (options[i].value.toLowerCase() === needle) return options[i];
+      }
+      return null;
+    }
+
+    function syncBatchRequirement() {
+      if (!productInput || !batchInput) return;
+      var option = findOption(productInput.value);
+      var tracks = !!(option && option.getAttribute("data-track") === "1");
+      batchInput.required = tracks;
+      if (tracks) {
+        batchInput.setAttribute("aria-required", "true");
+        if (batchHint) batchHint.classList.remove("d-none");
+      } else {
+        batchInput.removeAttribute("aria-required");
+        if (batchHint) batchHint.classList.add("d-none");
+      }
+    }
+
+    if (productInput) {
+      productInput.addEventListener("input", syncBatchRequirement);
+      productInput.addEventListener("change", syncBatchRequirement);
+      syncBatchRequirement();
+    }
+
+    var form = document.getElementById("stock-entry-form");
+    var submit = document.getElementById("stock-entry-submit");
+    if (form && submit) {
+      form.addEventListener("submit", function () {
+        submit.disabled = true;
+        submit.innerHTML = '<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>Saving...';
+      });
+    }
+  })();
+</script>
+{% endblock %}

@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<nav aria-label="breadcrumb" class="mb-3">
+  <ol class="breadcrumb mb-0 small">
+    <li class="breadcrumb-item"><a href="{% url 'dashboard:home' %}">Dashboard</a></li>
+    <li class="breadcrumb-item"><a href="{% url list_url_name %}">{{ list_label }}</a></li>
+    <li class="breadcrumb-item active">Batch upload</li>
+  </ol>
+</nav>
+
+<div class="erp-card">
+  <div class="erp-card-header flex-wrap gap-2">
+    <h1 class="erp-card-title"><i class="bi bi-upload me-2"></i>{{ title }}</h1>
+    <a class="btn btn-sm btn-outline-secondary" href="{{ request.path }}?template=1"><i class="bi bi-filetype-csv me-1"></i>Blank template</a>
+  </div>
+  <p class="text-muted small">Upload a CSV or Excel file. The app checks every row first and shows the problems. Nothing is saved until you click Save.</p>
+  <ul class="small mb-3">
+    {% for line in help %}<li>{{ line }}</li>{% endfor %}
+  </ul>
+  <div class="small mb-3">
+    <div class="text-muted mb-1">Columns for {{ module.label|lower }}:</div>
+    <div class="erp-table-wrap">
+      <table class="table table-sm align-middle mb-0">
+        <thead>
+          <tr><th>Column label</th><th>Field name in the file</th><th>Required</th></tr>
+        </thead>
+        <tbody>
+          {% for col in column_help %}
+            <tr>
+              <td>{{ col.label }}</td>
+              <td><code>{{ col.name }}</code></td>
+              <td>{% if col.required %}<span class="text-danger">Yes</span>{% else %}<span class="text-muted">No</span>{% endif %}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <form method="post" enctype="multipart/form-data" class="d-flex gap-2 flex-wrap align-items-end">
+    {% csrf_token %}
+    <input type="hidden" name="stage" value="preview">
+    <div>
+      <label class="form-label" for="import-file">CSV or Excel file</label>
+      <input class="form-control" id="import-file" type="file" name="file" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required>
+    </div>
+    <button class="btn btn-primary" type="submit"><i class="bi bi-search me-1"></i>Check file</button>
+    <a class="btn btn-outline-secondary" href="{% url list_url_name %}">Cancel</a>
+  </form>
+</div>
+
+{% if result %}
+<div class="erp-card mt-3">
+  <div class="erp-card-header">
+    <h2 class="erp-card-title">Check result</h2>
+  </div>
+  {% if result.can_import %}
+    <div class="alert alert-success py-2">{{ result.rows|length }} row(s) checked. No errors. Review the rows, then save.</div>
+  {% else %}
+    <div class="alert alert-danger py-2">{{ result.error_count }} row(s) have errors. Fix the file and check it again. Nothing was saved.</div>
+  {% endif %}
+  <div class="erp-table-wrap">
+    <table class="table table-sm align-middle mb-0">
+      <thead>
+        <tr>
+          <th>Line</th>
+          <th>Action</th>
+          {% for key, label, required in columns %}<th>{{ label }}{% if required %} <span class="text-danger">*</span>{% endif %}</th>{% endfor %}
+          <th>Check</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in result.rows %}
+          <tr{% if row.errors %} class="erp-row-error"{% endif %}>
+            <td>{{ row.line }}</td>
+            <td><span class="badge {% if row.errors %}text-bg-danger{% elif row.action == 'unchanged' %}text-bg-secondary{% else %}text-bg-primary{% endif %}">{{ row.action_label }}</span></td>
+            {% for value in row.values %}<td>{{ value }}</td>{% endfor %}
+            <td class="small">
+              {% if row.errors %}
+                {% for error in row.errors %}<div class="text-danger">{{ error }}</div>{% endfor %}
+              {% else %}{{ row.detail }}{% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="d-flex gap-2 mt-3 flex-wrap">
+    {% if result.can_import %}
+      <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="stage" value="import">
+        <textarea name="csv_text" class="d-none" readonly>
+{{ csv_text }}</textarea>
+        <button class="btn btn-success" type="submit"><i class="bi bi-check2 me-1"></i>Save {{ result.rows|length }} row(s)</button>
+      </form>
+    {% endif %}
+    <a class="btn btn-outline-secondary" href="{{ request.path }}">Choose another file</a>
+    <a class="btn btn-outline-secondary" href="{% url list_url_name %}">Cancel</a>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

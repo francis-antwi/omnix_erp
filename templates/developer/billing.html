@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}Billing · Developer{% endblock %}
+{% block content %}
+<div class="erp-card">
+  <div class="erp-card-header flex-wrap gap-2">
+    <div>
+      <h1 class="erp-card-title"><i class="bi bi-credit-card me-2"></i>Billing overview</h1>
+      <div class="text-muted small mt-1">{{ active_count }} active subscription(s) · {{ blocked_count }} blocked · {{ unpaid_count }} unpaid invoice(s).</div>
+    </div>
+  </div>
+  {% include "developer/_nav.html" %}
+
+  <h2 class="h6 mb-2">Subscriptions</h2>
+  <div class="erp-table-wrap mb-4">
+    <table class="table table-hover align-middle mb-0">
+      <thead><tr><th>Company</th><th>Plan</th><th>Cycle</th><th class="text-end">Amount</th><th>Period ends</th><th>Status</th><th class="text-end">Actions</th></tr></thead>
+      <tbody>
+        {% for subscription in subscriptions %}
+          <tr>
+            <td><a class="fw-semibold" href="{% url 'developer:company_detail' subscription.company.pk %}">{{ subscription.company.name }}</a></td>
+            <td>{{ subscription.plan.name }}</td>
+            <td>{{ subscription.get_cycle_display }}</td>
+            <td class="text-end">{{ subscription.plan.currency }} {{ subscription.amount|floatformat:2 }}</td>
+            <td>{{ subscription.current_period_end|date:"Y-m-d" }}</td>
+            <td><span class="badge {% if subscription.is_usable %}text-bg-success{% else %}text-bg-danger{% endif %}">{{ subscription.status_label }}</span></td>
+            <td class="text-end"><a class="btn btn-sm btn-outline-secondary" href="{% url 'developer:company_detail' subscription.company.pk %}">Manage</a></td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="7" class="text-center text-muted py-4">No subscriptions yet. Open a company to start one.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <h2 class="h6 mb-2">Recent invoices</h2>
+  <div class="erp-table-wrap">
+    <table class="table table-hover align-middle mb-0">
+      <thead><tr><th>Invoice</th><th>Company</th><th>Plan</th><th>Period</th><th class="text-end">Amount</th><th>Due</th><th>Status</th><th class="text-end">Actions</th></tr></thead>
+      <tbody>
+        {% for invoice in invoices %}
+          <tr>
+            <td class="fw-semibold">{{ invoice.number }}</td>
+            <td><a href="{% url 'developer:company_detail' invoice.company.pk %}">{{ invoice.company.name }}</a></td>
+            <td>{{ invoice.plan.name|default:"—" }}</td>
+            <td class="small">{{ invoice.period_start|date:"Y-m-d" }} to {{ invoice.period_end|date:"Y-m-d" }}</td>
+            <td class="text-end">{{ invoice.currency }} {{ invoice.amount|floatformat:2 }}</td>
+            <td>{{ invoice.due_at|date:"Y-m-d" }}</td>
+            <td><span class="badge {% if invoice.status == 'paid' %}text-bg-success{% elif invoice.status == 'void' %}text-bg-secondary{% else %}text-bg-danger{% endif %}">{{ invoice.get_status_display }}</span></td>
+            <td class="text-end"><a class="btn btn-sm btn-outline-secondary" href="{% url 'developer:company_detail' invoice.company.pk %}">Manage</a></td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="8" class="text-center text-muted py-4">No invoices yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

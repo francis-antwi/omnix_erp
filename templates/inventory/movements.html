@@ -1,0 +1,174 @@
+{% extends "base.html" %}
+{% block title %}Stock Movements{% endblock %}
+{% block content %}
+<nav aria-label="breadcrumb" class="mb-3">
+  <ol class="breadcrumb mb-0 small">
+    <li class="breadcrumb-item"><a href="{% url 'dashboard:home' %}">Dashboard</a></li>
+    <li class="breadcrumb-item"><a href="{% url 'inventory_stock_list' %}">Inventory</a></li>
+    <li class="breadcrumb-item active">Stock Movements</li>
+  </ol>
+</nav>
+
+<div class="erp-card">
+  <div class="erp-card-header flex-wrap gap-2">
+    <div>
+      <h1 class="erp-card-title"><i class="bi bi-clock-history me-2"></i>Stock Movements</h1>
+      <div class="text-muted small mt-1">Immutable stock ledger. Movements are never edited or deleted. Use Adjust Stock to correct a balance.</div>
+    </div>
+    <div class="d-flex gap-2 flex-wrap">
+      <a class="btn btn-sm btn-primary" href="{% url 'inventory_stock_add' %}"><i class="bi bi-box-arrow-in-down me-1"></i>Add Stock</a>
+      <a class="btn btn-sm btn-outline-primary" href="{% url 'inventory_stock_adjust' %}"><i class="bi bi-pencil-square me-1"></i>Adjust Stock</a>
+      <a class="btn btn-sm btn-outline-secondary" href="{% url 'inventory_stock_list' %}"><i class="bi bi-boxes me-1"></i>Inventory</a>
+    </div>
+  </div>
+
+  <form method="get" class="border rounded p-3 mb-3 bg-body-tertiary" id="movement-filter-form" role="search" aria-label="Movement filters">
+    {% if filters.sort %}<input type="hidden" name="sort" value="{{ filters.sort }}">{% endif %}
+    <div class="row g-2 align-items-end">
+      <div class="col-12 col-md-4 col-xl-3">
+        <label class="form-label small mb-1" for="move-q">Search</label>
+        <input class="form-control form-control-sm" id="move-q" type="search" name="q" value="{{ filters.q }}" placeholder="Product, SKU, batch, reference, notes" autocomplete="off">
+      </div>
+      <div class="col-6 col-md-4 col-xl-2">
+        <label class="form-label small mb-1" for="move-product">Product</label>
+        <input class="form-control form-control-sm" id="move-product" type="search" name="product" value="{{ filters.product }}" placeholder="SKU or name" autocomplete="off">
+      </div>
+      <div class="col-6 col-md-4 col-xl-2">
+        <label class="form-label small mb-1" for="move-warehouse">Warehouse</label>
+        <select class="form-select form-select-sm" id="move-warehouse" name="warehouse">
+          <option value="">All warehouses</option>
+          {% for wh in warehouses %}<option value="{{ wh.pk }}"{% if filters.warehouse == wh.pk|stringformat:"s" %} selected{% endif %}>{{ wh.code }} &middot; {{ wh.name }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="col-6 col-md-4 col-xl-2">
+        <label class="form-label small mb-1" for="move-type">Movement type</label>
+        <select class="form-select form-select-sm" id="move-type" name="move_type">
+          <option value="">All types</option>
+          {% for value, label in move_types %}<option value="{{ value }}"{% if filters.move_type == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="col-6 col-md-3 col-xl-2">
+        <label class="form-label small mb-1" for="move-from">From date</label>
+        <input class="form-control form-control-sm" id="move-from" type="date" name="date_from" value="{{ filters.date_from }}">
+      </div>
+      <div class="col-6 col-md-3 col-xl-2">
+        <label class="form-label small mb-1" for="move-to">To date</label>
+        <input class="form-control form-control-sm" id="move-to" type="date" name="date_to" value="{{ filters.date_to }}">
+      </div>
+      <div class="col-12 col-xl-4 d-flex align-items-center gap-2 flex-wrap">
+        <button class="btn btn-sm btn-primary" type="submit" id="movement-filter-submit"><i class="bi bi-funnel me-1"></i>Apply filters</button>
+        {% if has_filters %}<a class="btn btn-sm btn-outline-secondary" href="{% url 'inventory_stock_movements' %}">Clear filters</a>{% endif %}
+      </div>
+    </div>
+  </form>
+
+  <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
+    <span class="small text-muted">{{ total_count }} movement{{ total_count|pluralize }}{% if has_filters %} match your filters{% endif %}</span>
+  </div>
+
+  <div class="erp-table-wrap">
+    <table class="table table-hover align-middle mb-0" id="movements-table">
+      <thead>
+        <tr>
+          {% for col in columns %}
+            <th scope="col"{% if col.key == 'quantity' or col.key == 'before' or col.key == 'after' %} class="text-end"{% endif %}>
+              {% if col.sortable %}
+                <a href="{{ col.url }}" class="link-body-emphasis text-decoration-none text-nowrap">
+                  {{ col.label }}
+                  {% if col.active %}<i class="bi {% if col.direction == 'desc' %}bi-caret-down-fill{% else %}bi-caret-up-fill{% endif %} small"></i>{% else %}<i class="bi bi-arrow-down-up small text-muted"></i>{% endif %}
+                </a>
+              {% else %}{{ col.label }}{% endif %}
+            </th>
+          {% endfor %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for move in objects %}
+          <tr>
+            <td class="text-nowrap small">{{ move.moved_at|date:"Y-m-d H:i" }}</td>
+            <td><a class="fw-semibold text-decoration-none" href="{% url 'inventory_products_detail' move.product_id %}">{{ move.product.name }}</a></td>
+            <td class="text-nowrap">{{ move.product.sku }}</td>
+            <td class="text-nowrap">
+              {{ move.warehouse.code }}
+              {% if move.destination_warehouse %}<div class="small text-muted">&rarr; {{ move.destination_warehouse.code }}</div>{% endif %}
+            </td>
+            <td class="text-nowrap">
+              {% if move.direction == "in" %}
+                <span class="badge text-bg-success">{{ move.get_move_type_display }}</span>
+              {% elif move.direction == "out" %}
+                <span class="badge text-bg-danger">{{ move.get_move_type_display }}</span>
+              {% else %}
+                <span class="badge text-bg-secondary">{{ move.get_move_type_display }}</span>
+              {% endif %}
+              {% if move.batch_number %}<div class="small text-muted">Batch {{ move.batch_number }}</div>{% endif %}
+            </td>
+            <td class="text-end text-nowrap fw-semibold">
+              {% if move.quantity_change is not None %}
+                {% if move.quantity_change > 0 %}+{% endif %}{{ move.quantity_change }}
+              {% else %}
+                {{ move.quantity }}
+              {% endif %}
+            </td>
+            <td class="text-end">{% if move.quantity_before is not None %}{{ move.quantity_before }}{% else %}&mdash;{% endif %}</td>
+            <td class="text-end">{% if move.quantity_after is not None %}{{ move.quantity_after }}{% else %}&mdash;{% endif %}</td>
+            <td class="small">{{ move.reason|default:"—" }}</td>
+            <td class="small">{{ move.reference|default:"—" }}</td>
+            <td class="small text-nowrap">{{ move.created_by|default:"System" }}</td>
+          </tr>
+        {% empty %}
+          <tr>
+            <td colspan="{{ columns|length }}" class="text-center text-muted py-5">
+              {% if has_filters %}
+                <i class="bi bi-search fs-3 d-block mb-2"></i>
+                No stock movements match these filters.
+                <div class="mt-2"><a class="btn btn-sm btn-outline-secondary" href="{% url 'inventory_stock_movements' %}">Clear filters</a></div>
+              {% else %}
+                <i class="bi bi-clock-history fs-3 d-block mb-2"></i>
+                No stock movements yet. Add stock or adjust a stock level to create the first movement.
+              {% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  {% if is_paginated %}
+    <nav class="mt-3 d-flex justify-content-between align-items-center flex-wrap gap-2" aria-label="Movement pages">
+      <span class="small text-muted">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }} &middot; {{ total_count }} movement{{ total_count|pluralize }}</span>
+      <ul class="pagination pagination-sm mb-0">
+        {% if page_obj.has_previous %}
+          <li class="page-item"><a class="page-link" href="{% querystring page=page_obj.previous_page_number %}" aria-label="Previous page">&laquo;</a></li>
+        {% else %}
+          <li class="page-item disabled"><span class="page-link">&laquo;</span></li>
+        {% endif %}
+        {% for num in page_obj.paginator.page_range %}
+          {% if num == page_obj.number %}
+            <li class="page-item active" aria-current="page"><span class="page-link">{{ num }}</span></li>
+          {% elif num > page_obj.number|add:-3 and num < page_obj.number|add:3 %}
+            <li class="page-item"><a class="page-link" href="{% querystring page=num %}">{{ num }}</a></li>
+          {% endif %}
+        {% endfor %}
+        {% if page_obj.has_next %}
+          <li class="page-item"><a class="page-link" href="{% querystring page=page_obj.next_page_number %}" aria-label="Next page">&raquo;</a></li>
+        {% else %}
+          <li class="page-item disabled"><span class="page-link">&raquo;</span></li>
+        {% endif %}
+      </ul>
+    </nav>
+  {% endif %}
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>
+  (function () {
+    var form = document.getElementById("movement-filter-form");
+    var button = document.getElementById("movement-filter-submit");
+    if (!form || !button) return;
+    form.addEventListener("submit", function () {
+      button.disabled = true;
+      button.innerHTML = '<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>Loading...';
+    });
+  })();
+</script>
+{% endblock %}

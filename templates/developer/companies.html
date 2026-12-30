@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block title %}Companies · Developer{% endblock %}
+{% block content %}
+<div class="erp-card">
+  <div class="erp-card-header flex-wrap gap-2">
+    <div>
+      <h1 class="erp-card-title"><i class="bi bi-buildings me-2"></i>Companies</h1>
+      <div class="text-muted small mt-1">{{ total_count }} company(ies).</div>
+    </div>
+  </div>
+  {% include "developer/_nav.html" %}
+
+  <form method="get" class="row g-2 align-items-end mb-3">
+    <div class="col-12 col-md-5">
+      <label class="form-label small" for="company-q">Search</label>
+      <input class="form-control form-control-sm" id="company-q" type="search" name="q" value="{{ query }}" placeholder="Name, email or slug">
+    </div>
+    <div class="col-12 col-md-auto">
+      <button class="btn btn-sm btn-outline-secondary w-100" type="submit"><i class="bi bi-funnel me-1"></i>Filter</button>
+    </div>
+  </form>
+
+  <div class="erp-table-wrap">
+    <table class="table table-hover align-middle mb-0">
+      <thead>
+        <tr><th>Company</th><th>Users</th><th>Subscription</th><th>Period ends</th><th>Status</th><th class="text-end">Actions</th></tr>
+      </thead>
+      <tbody>
+        {% for row in rows %}
+          <tr>
+            <td>
+              <a class="fw-semibold" href="{% url 'developer:company_detail' row.company.pk %}">{{ row.company.name }}</a>
+              <div class="small text-muted">{{ row.company.slug }}{% if row.company.email %} · {{ row.company.email }}{% endif %}</div>
+            </td>
+            <td>{{ row.user_count }}</td>
+            <td>
+              {% if row.subscription %}
+                {{ row.subscription.plan.name }} · {{ row.subscription.get_cycle_display }}
+                <div class="small text-muted">{{ row.subscription.plan.currency }} {{ row.subscription.amount|floatformat:2 }}</div>
+              {% else %}
+                <span class="text-muted small">No subscription</span>
+              {% endif %}
+            </td>
+            <td>{% if row.subscription %}{{ row.subscription.current_period_end|date:"Y-m-d" }}{% else %}—{% endif %}</td>
+            <td>
+              {% if row.subscription %}
+                <span class="badge {% if row.subscription.is_usable %}text-bg-success{% else %}text-bg-danger{% endif %}">{{ row.subscription.status_label }}</span>
+              {% endif %}
+              {% if row.company.is_active %}<span class="badge text-bg-success">Company active</span>{% else %}<span class="badge text-bg-danger">Company off</span>{% endif %}
+            </td>
+            <td class="text-end text-nowrap">
+              <a class="btn btn-sm btn-outline-secondary" href="{% url 'developer:company_detail' row.company.pk %}">Manage</a>
+            </td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="6" class="text-center text-muted py-4">No companies match this filter.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

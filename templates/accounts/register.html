@@ -1,0 +1,99 @@
+{% extends "auth_base.html" %}
+{% block title %}Create account{% endblock %}
+{% block card_class %}erp-auth-card-wide{% endblock %}
+{% block content %}
+<h1 class="h4 mb-1">Create your company workspace</h1>
+<p class="text-muted small mb-4">You become the Administrator of a new company with a ready chart of accounts and main warehouse.</p>
+<form method="post" novalidate>
+  {% csrf_token %}
+  {% if form.non_field_errors %}<div class="alert alert-danger py-2">{% for error in form.non_field_errors %}<div>{{ error }}</div>{% endfor %}</div>{% endif %}
+
+  <section class="erp-form-section">
+    <div class="erp-form-section-title"><i class="bi bi-person"></i>Your details</div>
+    <div class="row g-3">
+      <div class="col-12 col-md-6">
+        <label class="form-label" for="{{ form.first_name.id_for_label }}">First name</label>{{ form.first_name }}
+        {% for error in form.first_name.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+      </div>
+      <div class="col-12 col-md-6">
+        <label class="form-label" for="{{ form.last_name.id_for_label }}">Last name</label>{{ form.last_name }}
+        {% for error in form.last_name.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+      </div>
+      <div class="col-12">
+        <label class="form-label" for="{{ form.email.id_for_label }}">Work email</label>{{ form.email }}
+        {% for error in form.email.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+      </div>
+    </div>
+  </section>
+
+  <section class="erp-form-section">
+    <div class="erp-form-section-title"><i class="bi bi-building"></i>Company</div>
+    <div class="col-12 p-0">
+      <label class="form-label" for="{{ form.company_name.id_for_label }}">Company name</label>{{ form.company_name }}
+      {% for error in form.company_name.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+    </div>
+  </section>
+
+  <section class="erp-form-section">
+    <div class="erp-form-section-title"><i class="bi bi-credit-card"></i>Plan</div>
+    <div class="row g-3">
+      <div class="col-12 col-md-6">
+        <label class="form-label" for="{{ form.plan.id_for_label }}">Plan</label>{{ form.plan }}
+        {% for error in form.plan.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+      </div>
+      <div class="col-12 col-md-6">
+        <label class="form-label" for="{{ form.cycle.id_for_label }}">Billing cycle</label>{{ form.cycle }}
+        {% for error in form.cycle.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+      </div>
+      {% if plans %}
+        <div class="col-12">
+          <div class="table-responsive erp-plan-table">
+            <table class="table table-sm small align-middle mb-0">
+              <thead><tr><th>Plan</th><th class="text-end">Monthly</th><th class="text-end">Quarterly</th><th class="text-end">Annual</th></tr></thead>
+              <tbody>
+                {% for plan in plans %}
+                  <tr>
+                    <td>{{ plan.name }}</td>
+                    <td class="text-end">{{ plan.currency }} {{ plan.monthly_price|floatformat:2 }}</td>
+                    <td class="text-end">{{ plan.currency }} {{ plan.quarterly_price|floatformat:2 }}</td>
+                    <td class="text-end">{{ plan.currency }} {{ plan.annual_price|floatformat:2 }}</td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+          <div class="form-text"><i class="bi bi-info-circle me-1"></i>Billing starts with a {{ trial_days|default:14 }}-day trial. An invoice is created now and you can pay it any time during the trial.</div>
+        </div>
+      {% endif %}
+    </div>
+  </section>
+
+  <section class="erp-form-section">
+    <div class="erp-form-section-title"><i class="bi bi-shield-lock"></i>Password</div>
+    <div class="row g-3">
+      <div class="col-12 col-md-6">
+        <label class="form-label" for="{{ form.password1.id_for_label }}">Password</label>
+        <div class="erp-password-wrap">{{ form.password1 }}<button class="erp-password-toggle" type="button" data-password-toggle="{{ form.password1.id_for_label }}" aria-label="Show password" aria-pressed="false"><i class="bi bi-eye"></i></button></div>
+        {% for error in form.password1.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+      </div>
+      <div class="col-12 col-md-6">
+        <label class="form-label" for="{{ form.password2.id_for_label }}">Confirm password</label>
+        <div class="erp-password-wrap">{{ form.password2 }}<button class="erp-password-toggle" type="button" data-password-toggle="{{ form.password2.id_for_label }}" aria-label="Show password" aria-pressed="false"><i class="bi bi-eye"></i></button></div>
+        {% for error in form.password2.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+      </div>
+      <div class="col-12">
+        <div class="form-text mt-0">At least 10 characters. Use upper and lower case, a number and a symbol.</div>
+      </div>
+    </div>
+  </section>
+
+  <div class="erp-terms-box form-check">
+    {{ form.terms }}
+    <label class="form-check-label" for="{{ form.terms.id_for_label }}">{{ form.terms.label }}</label>
+    {% for error in form.terms.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+  </div>
+
+  <button class="btn btn-primary w-100 py-2 mt-4" type="submit"><i class="bi bi-rocket-takeoff me-1"></i>Create account</button>
+</form>
+<p class="text-center small text-muted mt-4 mb-0">Already have an account? <a href="{% url 'accounts:login' %}">Sign in</a></p>
+{% endblock %}

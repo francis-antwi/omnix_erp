@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Search{% endblock %}
+{% block content %}
+<div class="erp-card mb-3">
+  <form method="get" class="d-flex gap-2">
+    <input class="form-control" type="search" name="q" value="{{ query }}" placeholder="Search across every module you can access..." autofocus>
+    <button class="btn btn-primary" type="submit"><i class="bi bi-search me-1"></i>Search</button>
+    <a class="btn btn-outline-secondary" href="{% url 'analytics:assistant' %}" title="Ask the AI assistant"><i class="bi bi-stars"></i></a>
+  </form>
+</div>
+{% if query %}
+  {% if groups %}
+    {% for group in groups %}
+      <div class="erp-card mb-3">
+        <div class="erp-card-header"><h2 class="erp-card-title">{{ group.label }}</h2></div>
+        <div class="list-group list-group-flush">
+          {% for result in group.results %}
+            <a class="list-group-item list-group-item-action bg-transparent" href="{{ result.url }}">{{ result.label }}</a>
+          {% endfor %}
+        </div>
+      </div>
+    {% endfor %}
+  {% else %}
+    <div class="erp-card text-center text-muted py-5">No results for “{{ query }}”. Try another word, or ask the <a href="{% url 'analytics:assistant' %}">AI assistant</a>.</div>
+  {% endif %}
+{% endif %}
+{% endblock %}

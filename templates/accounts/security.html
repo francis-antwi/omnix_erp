@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% block title %}Security{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+  <h1 class="h4 mb-0"><i class="bi bi-shield-check me-2"></i>Security centre</h1>
+  <div class="d-flex gap-2 flex-wrap">
+    <a class="btn btn-outline-secondary" href="{% url 'accounts:password_change' %}"><i class="bi bi-key me-1"></i>Change password</a>
+    <a class="btn btn-primary" href="{% url 'accounts:two_factor_setup' %}"><i class="bi bi-shield-lock me-1"></i>{% if user.two_factor_enabled %}Manage 2FA{% else %}Enable 2FA{% endif %}</a>
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-6">
+    <div class="erp-card h-100">
+      <div class="erp-card-header"><h2 class="erp-card-title">Devices</h2></div>
+      <div class="table-responsive">
+        <table class="table table-sm mb-0">
+          <thead><tr><th>Device</th><th>IP</th><th>Last active</th><th></th></tr></thead>
+          <tbody>
+          {% for device in devices %}
+            <tr>
+              <td><div class="fw-semibold">{{ device.name|default:"Unknown device" }}</div><div class="small text-muted">{{ device.user_agent|truncatechars:48 }}</div></td>
+              <td class="small">{{ device.ip_address|default:"—" }}</td>
+              <td class="small">{{ device.last_active|date:"Y-m-d H:i" }}</td>
+              <td class="text-end">
+                {% if device.is_active %}
+                  <form method="post" action="{% url 'accounts:device_revoke' device.pk %}">{% csrf_token %}<button class="btn btn-sm btn-outline-danger" type="submit">Revoke</button></form>
+                {% else %}<span class="badge text-bg-secondary">Revoked</span>{% endif %}
+              </td>
+            </tr>
+          {% empty %}<tr><td colspan="4" class="text-muted text-center py-3">No devices recorded yet.</td></tr>{% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-6">
+    <div class="erp-card h-100">
+      <div class="erp-card-header"><h2 class="erp-card-title">Active sessions</h2></div>
+      <div class="table-responsive">
+        <table class="table table-sm mb-0">
+          <thead><tr><th>Session</th><th>IP</th><th>Last activity</th><th></th></tr></thead>
+          <tbody>
+          {% for session in sessions %}
+            <tr>
+              <td class="small"><code>{{ session.key|truncatechars:14 }}</code>{% if session.current %} <span class="badge text-bg-primary">This device</span>{% endif %}</td>
+              <td class="small">{{ session.ip|default:"—" }}</td>
+              <td class="small">{{ session.last_activity|date:"Y-m-d H:i" }}</td>
+              <td class="text-end">
+                {% if not session.current %}
+                  <form method="post" action="{% url 'accounts:session_revoke' %}">{% csrf_token %}<input type="hidden" name="session_key" value="{{ session.key }}"><button class="btn btn-sm btn-outline-danger" type="submit">Revoke</button></form>
+                {% endif %}
+              </td>
+            </tr>
+          {% empty %}<tr><td colspan="4" class="text-muted text-center py-3">No other sessions.</td></tr>{% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-12">
+    <div class="erp-card">
+      <div class="erp-card-header"><h2 class="erp-card-title">Recent login attempts</h2></div>
+      <div class="table-responsive">
+        <table class="table table-sm mb-0">
+          <thead><tr><th>When</th><th>Result</th><th>Reason</th><th>IP</th><th>Browser</th></tr></thead>
+          <tbody>
+          {% for attempt in attempts %}
+            <tr>
+              <td class="small">{{ attempt.created_at|date:"Y-m-d H:i:s" }}</td>
+              <td>{% if attempt.success %}<span class="badge text-bg-success">Success</span>{% else %}<span class="badge text-bg-danger">Failed</span>{% endif %}</td>
+              <td class="small">{{ attempt.reason|default:"—" }}</td>
+              <td class="small">{{ attempt.ip_address|default:"—" }}</td>
+              <td class="small text-muted">{{ attempt.user_agent|truncatechars:40 }}</td>
+            </tr>
+          {% empty %}<tr><td colspan="5" class="text-muted text-center py-3">No login attempts recorded.</td></tr>{% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

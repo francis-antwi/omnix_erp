@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% load erp %}
+{% block title %}{{ module.label }}{% endblock %}
+{% block content %}
+<div class="erp-card">
+  <div class="erp-card-header flex-wrap gap-2">
+    <div>
+      <h1 class="erp-page-title"><i class="bi {{ module.icon }} me-2"></i>{{ module.label }}</h1>
+      {% if module.description %}<div class="erp-page-sub">{{ module.description }}</div>{% endif %}
+    </div>
+    <div class="d-flex gap-2 flex-wrap">
+      <form class="d-flex" method="get">
+        <input class="form-control form-control-sm" type="search" name="q" value="{{ search_query }}" placeholder="Search {{ module.label|lower }}...">
+        <button class="btn btn-sm btn-outline-secondary ms-1" type="submit"><i class="bi bi-search"></i></button>
+      </form>
+      <div class="dropdown">
+        <button class="btn btn-sm btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown" type="button"><i class="bi bi-download me-1"></i>Export</button>
+        <ul class="dropdown-menu dropdown-menu-end">
+          <li><a class="dropdown-item" href="{% url 'reports:export_module' module.app_label module.slug %}?format=csv">CSV</a></li>
+          <li><a class="dropdown-item" href="{% url 'reports:export_module' module.app_label module.slug %}?format=excel">Excel</a></li>
+          <li><a class="dropdown-item" href="{% url 'reports:export_module' module.app_label module.slug %}?format=pdf">PDF</a></li>
+        </ul>
+      </div>
+      {% if import_url %}
+        <a class="btn btn-sm btn-outline-primary" href="{{ import_url }}"><i class="bi bi-upload me-1"></i>Batch Upload</a>
+      {% endif %}
+      {% if not module.read_only %}
+        {% if request.user.is_superuser or request.user.is_staff or module.app_label and request.user.is_authenticated %}
+          <a class="btn btn-sm btn-primary" href="{% url module.app_label|add:'_'|add:module.slug|add:'_create' %}"><i class="bi bi-plus-lg me-1"></i>New {{ module.label }}</a>
+        {% endif %}
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="erp-table-wrap">
+    <table class="table table-hover align-middle mb-0" data-datatable data-server-paginated>
+      <thead>
+        <tr>
+          {% for field, label in columns %}<th>{{ label }}</th>{% endfor %}
+          <th class="text-end">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for obj in objects %}
+          <tr>
+            {% for field, label in columns %}
+              <td>{% if forloop.first %}<a href="{% url module.app_label|add:'_'|add:module.slug|add:'_detail' obj.pk %}" class="fw-semibold">{{ obj|display_value:field }}</a>{% else %}{{ obj|display_value:field }}{% endif %}</td>
+            {% endfor %}
+            <td class="text-end text-nowrap">
+              <a class="btn btn-sm btn-outline-secondary" href="{% url module.app_label|add:'_'|add:module.slug|add:'_detail' obj.pk %}" title="View"><i class="bi bi-eye"></i></a>
+              {% if not module.read_only %}
+                <a class="btn btn-sm btn-outline-secondary" href="{% url module.app_label|add:'_'|add:module.slug|add:'_update' obj.pk %}" title="Edit"><i class="bi bi-pencil"></i></a>
+                <a class="btn btn-sm btn-outline-danger" href="{% url module.app_label|add:'_'|add:module.slug|add:'_delete' obj.pk %}" title="Delete"><i class="bi bi-trash"></i></a>
+              {% endif %}
+            </td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="{{ columns|length|add:1 }}" class="text-center text-muted py-4">No records yet.{% if not module.read_only %} Use the “New {{ module.label }}” button to add the first one.{% endif %}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  {% if is_paginated %}
+    <nav class="mt-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+      <span class="small text-muted">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }} · {{ total_count }} records</span>
+      <ul class="pagination pagination-sm mb-0">
+        {% if page_obj.has_previous %}<li class="page-item"><a class="page-link" href="?page={{ page_obj.previous_page_number }}{% if search_query %}&q={{ search_query|urlencode }}{% endif %}">&laquo;</a></li>{% endif %}
+        {% for num in page_obj.paginator.page_range %}
+          {% if num == page_obj.number %}<li class="page-item active"><span class="page-link">{{ num }}</span></li>
+          {% elif num > page_obj.number|add:-3 and num < page_obj.number|add:3 %}<li class="page-item"><a class="page-link" href="?page={{ num }}{% if search_query %}&q={{ search_query|urlencode }}{% endif %}">{{ num }}</a></li>{% endif %}
+        {% endfor %}
+        {% if page_obj.has_next %}<li class="page-item"><a class="page-link" href="?page={{ page_obj.next_page_number }}{% if search_query %}&q={{ search_query|urlencode }}{% endif %}">&raquo;</a></li>{% endif %}
+      </ul>
+    </nav>
+  {% endif %}
+</div>
+{% endblock %}

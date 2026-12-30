@@ -1,0 +1,12 @@
+"""App configuration for dashboard."""
+
+from django.apps import AppConfig
+
+
+class DashboardConfig(AppConfig):
+    """Register the dashboard application."""
+
+    default_auto_field = "django.db.models.BigAutoField"
+    name = "apps.dashboard"
+    label = "dashboard"
+    verbose_name = "Dashboard"

@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Profile{% endblock %}
+{% block content %}
+<div class="erp-card" style="max-width: 760px">
+  <div class="erp-card-header"><h1 class="erp-card-title"><i class="bi bi-person-circle me-2"></i>My profile</h1></div>
+  <form method="post" enctype="multipart/form-data" novalidate>
+    {% csrf_token %}
+    {% if form.non_field_errors %}<div class="alert alert-danger py-2">{% for error in form.non_field_errors %}<div>{{ error }}</div>{% endfor %}</div>{% endif %}
+    <div class="row g-3">
+      {% for field in form.visible_fields %}
+        <div class="{% if field.name == 'avatar' %}col-12{% else %}col-md-6{% endif %}">
+          <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+          {{ field }}
+          {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
+          {% for error in field.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+        </div>
+      {% endfor %}
+    </div>
+    <div class="d-flex gap-2 mt-4">
+      <button class="btn btn-primary" type="submit">Save profile</button>
+      <a class="btn btn-outline-secondary" href="{% url 'accounts:security' %}">Security centre</a>
+      <a class="btn btn-outline-secondary" href="{% url 'accounts:two_factor_setup' %}">Two-factor authentication</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

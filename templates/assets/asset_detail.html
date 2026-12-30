@@ -1,0 +1,68 @@
+{% extends "core/detail.html" %}
+{% load erp %}
+{% block title %}{{ object.name }}{% endblock %}
+{% block subtitle %}<span class="me-2">{{ object|status_badge }}</span><span class="text-muted small">{{ object.asset_code }} · {{ object.category|default:"" }}</span>{% endblock %}
+{% block actions %}
+  <a class="btn btn-outline-secondary" href="{% url 'assets_assets_list' %}"><i class="bi bi-arrow-left me-1"></i>Assets</a>
+  <a class="btn btn-primary" href="{% url 'assets_assets_update' object.pk %}"><i class="bi bi-pencil me-1"></i>Edit</a>
+{% endblock %}
+{% block detail_content %}
+<div class="row g-3">
+  <div class="col-lg-4">
+    <div class="erp-card mb-3">
+      <h2 class="erp-card-title mb-3">Asset details</h2>
+      <div class="d-flex justify-content-between small mb-1"><span>Asset code</span><strong>{{ object.asset_code }}</strong></div>
+      <div class="d-flex justify-content-between small mb-1"><span>Category</span><span>{{ object.category|default:"—" }}</span></div>
+      <div class="d-flex justify-content-between small mb-1"><span>Serial number</span><span>{{ object.serial_number|default:"—" }}</span></div>
+      <div class="d-flex justify-content-between small mb-1"><span>Location</span><span>{{ object.location|default:"—" }}</span></div>
+      <div class="d-flex justify-content-between small mb-1"><span>Assigned to</span><span>{{ object.assigned_to|default:"—" }}</span></div>
+      <hr>
+      <div class="d-flex justify-content-between small mb-1"><span>Purchase cost</span><span>{{ object.purchase_cost|currency:object.company.currency }}</span></div>
+      <div class="d-flex justify-content-between small mb-1"><span>Salvage value</span><span>{{ object.salvage_value|currency:object.company.currency }}</span></div>
+      <div class="d-flex justify-content-between small mb-1"><span>Accumulated depreciation</span><span>{{ object.accumulated_depreciation|currency:object.company.currency }}</span></div>
+      <div class="d-flex justify-content-between small mb-1"><span>Book value</span><strong>{{ object.book_value|currency:object.company.currency }}</strong></div>
+      <div class="d-flex justify-content-between small"><span>Purchase date</span><span>{{ object.purchase_date|default:"—" }}</span></div>
+    </div>
+  </div>
+  <div class="col-lg-8">
+    <div class="erp-card mb-3">
+      <div class="erp-card-header"><h2 class="erp-card-title">Assignments</h2></div>
+      <div class="erp-table-wrap">
+      <table class="table table-sm mb-0">
+        <thead><tr><th>Employee</th><th>Assigned</th><th>Returned</th><th>Condition on return</th></tr></thead>
+        <tbody>
+          {% for item in assignments %}
+            <tr><td>{{ item.employee }}</td><td>{{ item.assigned_date }}</td><td>{{ item.returned_date|default:"—" }}</td><td>{{ item.condition_on_return|default:"—" }}</td></tr>
+          {% empty %}<tr><td colspan="4" class="text-muted text-center py-3">This asset has not been assigned yet.</td></tr>{% endfor %}
+        </tbody>
+      </table>
+      </div>
+    </div>
+    <div class="erp-card mb-3">
+      <div class="erp-card-header"><h2 class="erp-card-title">Maintenance</h2></div>
+      <div class="erp-table-wrap">
+      <table class="table table-sm mb-0">
+        <thead><tr><th>Date</th><th>Description</th><th>Vendor</th><th class="text-end">Cost</th><th>Status</th></tr></thead>
+        <tbody>
+          {% for record in maintenance_records %}
+            <tr><td>{{ record.maintenance_date }}</td><td>{{ record.description|truncatechars:60 }}</td><td>{{ record.vendor|default:"—" }}</td><td class="text-end">{{ record.cost|currency:object.company.currency }}</td><td>{{ record|status_badge }}</td></tr>
+          {% empty %}<tr><td colspan="5" class="text-muted text-center py-3">No maintenance records.</td></tr>{% endfor %}
+        </tbody>
+      </table>
+      </div>
+    </div>
+    <div class="erp-card">
+      <div class="erp-card-header"><h2 class="erp-card-title">Lifecycle history</h2></div>
+      <div class="erp-table-wrap">
+      <table class="table table-sm mb-0">
+        <tbody>
+          {% for item in history %}
+            <tr><td class="small text-nowrap">{{ item.performed_at|date:"Y-m-d H:i" }}</td><td><span class="badge text-bg-secondary">{{ item.action }}</span></td><td class="small">{{ item.description }}</td><td class="small text-muted">{% if item.performed_by %}{{ item.performed_by.get_full_name|default:item.performed_by.email }}{% else %}system{% endif %}</td></tr>
+          {% empty %}<tr><td class="text-muted text-center py-3">No history yet.</td></tr>{% endfor %}
+        </tbody>
+      </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

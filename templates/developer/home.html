@@ -1,0 +1,113 @@
+{% extends "base.html" %}
+{% load erp %}
+{% block title %}Developer dashboard{% endblock %}
+{% block content %}
+<div class="erp-card">
+  <div class="erp-card-header flex-wrap gap-2">
+    <div>
+      <h1 class="erp-card-title"><i class="bi bi-code-slash me-2"></i>Developer dashboard</h1>
+      <div class="text-muted small mt-1">Manage every company, user, subscription and plan on this platform.</div>
+    </div>
+    <a class="btn btn-sm btn-primary" href="{% url 'developer:user_create' %}"><i class="bi bi-person-plus me-1"></i>New user</a>
+  </div>
+  {% include "developer/_nav.html" %}
+
+  <div class="row g-3 mb-3">
+    <div class="col-sm-6 col-lg-3">
+      <div class="border rounded p-3 h-100">
+        <div class="text-muted small">Companies</div>
+        <div class="fs-3 fw-semibold">{{ company_count }}</div>
+        <div class="small text-muted">{{ company_active_count }} active</div>
+      </div>
+    </div>
+    <div class="col-sm-6 col-lg-3">
+      <div class="border rounded p-3 h-100">
+        <div class="text-muted small">Users</div>
+        <div class="fs-3 fw-semibold">{{ user_count }}</div>
+        <div class="small text-muted">{{ user_active_count }} active · {{ superuser_count }} superuser(s)</div>
+      </div>
+    </div>
+    <div class="col-sm-6 col-lg-3">
+      <div class="border rounded p-3 h-100">
+        <div class="text-muted small">Subscriptions</div>
+        <div class="fs-3 fw-semibold">{{ subscription_counts.total }}</div>
+        <div class="small text-muted">{{ subscription_counts.active }} active · {{ subscription_counts.trialing }} trial · {{ subscription_counts.blocked }} blocked</div>
+      </div>
+    </div>
+    <div class="col-sm-6 col-lg-3">
+      <div class="border rounded p-3 h-100">
+        <div class="text-muted small">Unpaid invoices</div>
+        <div class="fs-3 fw-semibold">{{ unpaid_count }}</div>
+        <div class="small"><a href="{% url 'developer:billing' %}">Open billing</a></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="row g-3">
+    <div class="col-lg-6">
+      <h2 class="h6 mb-2">Recent companies</h2>
+      <div class="erp-table-wrap">
+        <table class="table table-sm align-middle mb-0">
+          <thead><tr><th>Company</th><th>Users</th><th>Subscription</th><th></th></tr></thead>
+          <tbody>
+            {% for row in recent_companies %}
+              <tr>
+                <td><a href="{% url 'developer:company_detail' row.company.pk %}">{{ row.company.name }}</a></td>
+                <td>{{ row.user_count }}</td>
+                <td>
+                  {% if row.subscription %}
+                    <span class="badge {% if row.subscription.is_usable %}text-bg-success{% else %}text-bg-danger{% endif %}">{{ row.subscription.status_label }}</span>
+                    <span class="small text-muted">{{ row.subscription.plan.name }} · {{ row.subscription.get_cycle_display }}</span>
+                  {% else %}
+                    <span class="text-muted small">No subscription</span>
+                  {% endif %}
+                </td>
+                <td class="text-end"><a class="btn btn-sm btn-outline-secondary" href="{% url 'developer:company_detail' row.company.pk %}">Open</a></td>
+              </tr>
+            {% empty %}
+              <tr><td colspan="4" class="text-center text-muted py-3">No companies yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <div class="col-lg-6">
+      <h2 class="h6 mb-2">Unpaid invoices</h2>
+      <div class="erp-table-wrap mb-3">
+        <table class="table table-sm align-middle mb-0">
+          <thead><tr><th>Invoice</th><th>Company</th><th class="text-end">Amount</th><th>Due</th></tr></thead>
+          <tbody>
+            {% for invoice in unpaid_invoices %}
+              <tr>
+                <td>{{ invoice.number }}</td>
+                <td><a href="{% url 'developer:company_detail' invoice.company.pk %}">{{ invoice.company.name }}</a></td>
+                <td class="text-end">{{ invoice.currency }} {{ invoice.amount|floatformat:2 }}</td>
+                <td>{{ invoice.due_at|date:"Y-m-d" }}</td>
+              </tr>
+            {% empty %}
+              <tr><td colspan="4" class="text-center text-muted py-3">No unpaid invoices.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <h2 class="h6 mb-2">New users</h2>
+      <div class="erp-table-wrap">
+        <table class="table table-sm align-middle mb-0">
+          <thead><tr><th>Name</th><th>Company</th><th>Role</th></tr></thead>
+          <tbody>
+            {% for item in recent_users %}
+              <tr>
+                <td><a href="{% url 'developer:user_edit' item.pk %}">{{ item.get_full_name|default:item.email }}</a><div class="small text-muted">{{ item.email }}</div></td>
+                <td>{{ item.company.name|default:"—" }}</td>
+                <td>{{ item.role.name|default:"—" }}</td>
+              </tr>
+            {% empty %}
+              <tr><td colspan="3" class="text-center text-muted py-3">No users yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

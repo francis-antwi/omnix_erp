@@ -1,0 +1,7 @@
+<div class="d-flex flex-wrap gap-2 mb-3">
+  <a class="btn btn-sm {% if request.resolver_match.url_name == 'home' %}btn-primary{% else %}btn-outline-secondary{% endif %}" href="{% url 'developer:home' %}"><i class="bi bi-speedometer2 me-1"></i>Overview</a>
+  <a class="btn btn-sm {% if request.resolver_match.url_name == 'users' or request.resolver_match.url_name == 'user_create' or request.resolver_match.url_name == 'user_edit' %}btn-primary{% else %}btn-outline-secondary{% endif %}" href="{% url 'developer:users' %}"><i class="bi bi-people me-1"></i>Users</a>
+  <a class="btn btn-sm {% if request.resolver_match.url_name == 'companies' or request.resolver_match.url_name == 'company_detail' %}btn-primary{% else %}btn-outline-secondary{% endif %}" href="{% url 'developer:companies' %}"><i class="bi bi-buildings me-1"></i>Companies</a>
+  <a class="btn btn-sm {% if request.resolver_match.url_name == 'billing' %}btn-primary{% else %}btn-outline-secondary{% endif %}" href="{% url 'developer:billing' %}"><i class="bi bi-credit-card me-1"></i>Billing</a>
+  <a class="btn btn-sm {% if request.resolver_match.url_name == 'plans' or request.resolver_match.url_name == 'plan_create' or request.resolver_match.url_name == 'plan_edit' %}btn-primary{% else %}btn-outline-secondary{% endif %}" href="{% url 'developer:plans' %}"><i class="bi bi-tags me-1"></i>Plans</a>
+</div>

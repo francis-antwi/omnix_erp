@@ -1,0 +1,123 @@
+erDiagram
+    COMPANY ||--o{ USER : employs
+    COMPANY ||--o{ BRANCH : has
+    COMPANY ||--o{ FISCAL_YEAR : has
+    COMPANY ||--o{ WAREHOUSE : owns
+    COMPANY ||--o{ ACCOUNT : chart_of_accounts
+    COMPANY ||--o{ SALES_INVOICE : sells
+    COMPANY ||--o{ PURCHASE_ORDER : buys
+    COMPANY ||--o{ JOURNAL_ENTRY : posts
+    COMPANY ||--o{ PRODUCT : catalogues
+    ROLE ||--o{ USER : grants
+    BRANCH ||--o{ USER : places
+    USER ||--o{ USER_DEVICE : uses
+    USER ||--o{ LOGIN_ATTEMPT : attempts
+    USER ||--o{ ACTIVITY_LOG : performs
+
+    DEPARTMENT ||--o{ EMPLOYEE : groups
+    DESIGNATION ||--o{ EMPLOYEE : titles
+    EMPLOYEE ||--o{ ATTENDANCE : records
+    EMPLOYEE ||--o{ LEAVE_REQUEST : requests
+    LEAVE_TYPE ||--o{ LEAVE_REQUEST : classifies
+    EMPLOYEE ||--o{ PAYSLIP : paid_by
+    SALARY_STRUCTURE ||--o{ PAYSLIP : template
+    PAYSLIP ||--|{ PAYSLIP_LINE : contains
+    EMPLOYEE ||--o{ EMPLOYEE_LOAN : borrows
+    EMPLOYEE ||--o{ BONUS : earns
+    EMPLOYEE ||--o{ OVERTIME_RECORD : works
+    EMPLOYEE ||--o{ ASSET_ASSIGNMENT : holds
+    ASSET ||--o{ ASSET_ASSIGNMENT : assigned
+    ASSET_CATEGORY ||--o{ ASSET : classifies
+    ASSET ||--o{ ASSET_MAINTENANCE : serviced
+    ASSET ||--o{ ASSET_HISTORY : logs
+
+    CUSTOMER ||--o{ CONTACT_CUSTOMER : has
+    CUSTOMER ||--o{ SALES_QUOTATION : receives
+    CUSTOMER ||--o{ SALES_ORDER : places
+    CUSTOMER ||--o{ SALES_INVOICE : billed
+    CUSTOMER ||--o{ CUSTOMER_PAYMENT : pays
+    CUSTOMER ||--o{ PROJECT : funds
+    LEAD ||--o| OPPORTUNITY : converts_to
+    CAMPAIGN ||--o{ LEAD : generates
+    SUPPLIER ||--o{ SUPPLIER_CONTACT : has
+    SUPPLIER ||--o{ PURCHASE_ORDER : fulfils
+    SUPPLIER ||--o{ VENDOR_PAYMENT : receives
+    SUPPLIER ||--o{ SUPPLIER_RATING : rated
+
+    PRODUCT_CATEGORY ||--o{ PRODUCT : groups
+    PRODUCT ||--o{ STOCK_ITEM : stocked_as
+    WAREHOUSE ||--o{ STOCK_ITEM : stores
+    PRODUCT ||--o{ STOCK_MOVE : moves
+    WAREHOUSE ||--o{ STOCK_MOVE : logs
+    WAREHOUSE ||--o{ STOCK_TRANSFER : source
+    WAREHOUSE ||--o{ STOCK_TRANSFER : destination
+    STOCK_TRANSFER ||--|{ STOCK_TRANSFER_ITEM : contains
+
+    RFQ ||--|{ RFQ_ITEM : contains
+    PURCHASE_ORDER ||--|{ PURCHASE_ORDER_ITEM : contains
+    PURCHASE_ORDER ||--o{ GOODS_RECEIVED_NOTE : received_by
+    GOODS_RECEIVED_NOTE ||--|{ GRN_ITEM : contains
+    PURCHASE_ORDER ||--o{ VENDOR_PAYMENT : settled_by
+    GOODS_RECEIVED_NOTE ||--o| JOURNAL_ENTRY : posts
+    VENDOR_PAYMENT ||--o| JOURNAL_ENTRY : posts
+
+    SALES_QUOTATION ||--|{ SALES_QUOTATION_ITEM : contains
+    SALES_QUOTATION ||--o| SALES_ORDER : converts_to
+    SALES_ORDER ||--|{ SALES_ORDER_ITEM : contains
+    SALES_ORDER ||--o{ SALES_INVOICE : invoices
+    SALES_INVOICE ||--|{ SALES_INVOICE_ITEM : contains
+    SALES_INVOICE ||--o{ CUSTOMER_PAYMENT : settled_by
+    SALES_INVOICE ||--o{ CREDIT_NOTE : credited_by
+    CREDIT_NOTE ||--|{ CREDIT_NOTE_ITEM : contains
+    SALES_INVOICE ||--o| JOURNAL_ENTRY : posts
+    CUSTOMER_PAYMENT ||--o| JOURNAL_ENTRY : posts
+    CREDIT_NOTE ||--o| JOURNAL_ENTRY : posts
+
+    POS_SESSION ||--o{ POS_ORDER : rings
+    POS_ORDER ||--|{ POS_ORDER_ITEM : contains
+    POS_ORDER ||--o| SALES_INVOICE : creates
+
+    ACCOUNT ||--o{ JOURNAL_LINE : posted_to
+    JOURNAL_ENTRY ||--|{ JOURNAL_LINE : contains
+    ACCOUNT ||--o{ BUDGET : budgets
+    PAYSLIP ||--o| JOURNAL_ENTRY : posts
+    EXPENSE_CLAIM ||--o| JOURNAL_ENTRY : posts
+    ASSET_MAINTENANCE ||--o| JOURNAL_ENTRY : posts
+    BANK_ACCOUNT ||--o{ BANK_RECONCILIATION : reconciles
+
+    PROJECT ||--o{ MILESTONE : has
+    PROJECT ||--o{ PROJECT_TASK : has
+    PROJECT ||--o{ TIME_ENTRY : logs
+    PROJECT ||--o{ PROJECT_EXPENSE : spends
+    PROJECT ||--o{ PROJECT_COMMENT : discusses
+
+    TICKET_CATEGORY ||--o{ TICKET : classifies
+    SLA_POLICY ||--o{ TICKET : governs
+    TICKET ||--o{ TICKET_REPLY : conversation
+    USER ||--o{ TICKET : assigned
+
+    VEHICLE ||--o{ FUEL_LOG : refuels
+    VEHICLE ||--o{ VEHICLE_MAINTENANCE : services
+    VEHICLE ||--o{ TRIP : travels
+    DRIVER ||--o{ TRIP : drives
+    VISITOR ||--o{ VISIT : visits
+    USER ||--o{ VISIT : hosts
+
+    DOCUMENT_CATEGORY ||--o{ DOCUMENT : classifies
+    DOCUMENT ||--|{ DOCUMENT_VERSION : versions
+
+    USER ||--o{ NOTIFICATION : receives
+    NOTIFICATION ||--o{ NOTIFICATION_LOG : delivers
+    USER ||--o| NOTIFICATION_PREFERENCE : configures
+
+    CHAT_ROOM ||--|{ ROOM_MEMBERSHIP : has
+    USER ||--o{ ROOM_MEMBERSHIP : joins
+    CHAT_ROOM ||--o{ MESSAGE : contains
+    USER ||--o{ MESSAGE : sends
+    MESSAGE ||--o{ MESSAGE_READ : read_by
+
+    EVENT }o--o{ USER : attendees
+    REPORT_SCHEDULE ||--o{ ACTIVITY_LOG : no
+    INTEGRATION ||--o{ INTEGRATION_LOG : logs
+    WEBHOOK_ENDPOINT ||--o{ INTEGRATION_LOG : logs
+    SITE_SETTING ||--|| COMPANY : brands

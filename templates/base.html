@@ -1,0 +1,116 @@
+{% load static erp %}<!doctype html>
+<html lang="en" data-theme="{{ erp_theme }}" data-bs-theme="{{ erp_theme }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="{{ csrf_token }}">
+  <title>{% block title %}{{ site_name }}{% endblock %} · {{ site_name }}</title>
+  <link rel="icon" type="image/x-icon" href="{% static 'img/favicon.ico' %}">
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+  <link rel="stylesheet" href="{% static 'css/app.css' %}">
+  <style>:root { --erp-brand: {{ brand_color|default:"#4F46E5" }}; }</style>
+  {% block extra_css %}{% endblock %}
+</head>
+<body>
+<div class="erp-shell">
+  <aside class="erp-sidebar" id="erp-sidebar">
+    <a class="erp-brand" href="{% url 'dashboard:home' %}">
+      <span class="erp-brand-mark">{% if active_company.logo %}<img src="{{ active_company.logo.url }}" alt="">{% else %}<i class="bi bi-grid-fill"></i>{% endif %}</span>
+      <span class="erp-brand-text"><span class="text-truncate">{{ site_name }}</span><small>ERP · v1.0</small></span>
+      <i class="bi bi-chevron-expand erp-brand-caret"></i>
+    </a>
+    <div class="erp-nav-scroll">
+      {% for section in nav_sections %}
+        <div class="erp-nav-title">{{ section.title }}</div>
+        {% for item in section.items %}
+          <a class="erp-nav-link" href="{{ item.url }}"><i class="bi {{ item.icon }}"></i><span class="text-truncate">{{ item.label }}</span></a>
+        {% endfor %}
+      {% endfor %}
+      {% if not nav_sections %}
+        <div class="px-2 mt-3 small text-secondary">Sign in to see your modules.</div>
+      {% endif %}
+    </div>
+    <div class="erp-sidebar-foot">
+      {% if user.is_authenticated %}
+        <div class="dropdown dropup erp-sidebar-user">
+          <button class="erp-user-btn" data-bs-toggle="dropdown" type="button" aria-expanded="false">
+            <span class="erp-avatar">{% if user.avatar %}<img src="{{ user.avatar.url }}" alt="">{% else %}{{ user.first_name|default:user.email|slice:":1"|upper }}{% endif %}</span>
+            <span class="erp-user-meta"><strong>{{ user.get_full_name|default:user.email }}</strong><small>{{ active_company.name|default:"No company" }}</small></span>
+            <i class="bi bi-chevron-expand"></i>
+          </button>
+          <ul class="dropdown-menu erp-user-menu shadow-sm">
+            <li><a class="dropdown-item" href="{% url 'accounts:profile' %}"><i class="bi bi-person me-2"></i>Profile</a></li>
+            <li><a class="dropdown-item" href="{% url 'accounts:security' %}"><i class="bi bi-shield-check me-2"></i>Security &amp; devices</a></li>
+            <li><a class="dropdown-item" href="{% url 'accounts:password_change' %}"><i class="bi bi-key me-2"></i>Change password</a></li>
+            {% if request.company and request.company.pk %}<li><a class="dropdown-item" href="{% url 'company_profile' %}"><i class="bi bi-building me-2"></i>Company profile</a></li>{% endif %}
+            {% if user.is_staff %}<li><a class="dropdown-item" href="/admin/"><i class="bi bi-gear me-2"></i>Django admin</a></li>{% endif %}
+            <li><hr class="dropdown-divider"></li>
+            <li><a class="dropdown-item text-danger" href="{% url 'accounts:logout' %}"><i class="bi bi-box-arrow-right me-2"></i>Sign out</a></li>
+          </ul>
+        </div>
+      {% else %}
+        <div class="erp-sidebar-note">Omnix v1.0</div>
+      {% endif %}
+    </div>
+  </aside>
+  <div class="erp-sidebar-backdrop" id="erp-sidebar-backdrop" aria-hidden="true"></div>
+
+  <div class="erp-main">
+    <header class="erp-topbar">
+      <button class="btn erp-icon-btn d-lg-none" id="erp-sidebar-toggle" type="button" aria-label="Menu" aria-controls="erp-sidebar" aria-expanded="false"><i class="bi bi-list"></i></button>
+      <nav class="erp-crumbs d-none d-sm-flex" aria-label="Breadcrumb">
+        <span class="erp-crumb">Workspace</span>
+        <i class="bi bi-chevron-right erp-crumb-sep"></i>
+        <span class="erp-crumb-current" id="erp-crumb-current">Home</span>
+      </nav>
+      <div class="ms-auto d-flex align-items-center gap-2">
+        <form class="erp-search d-none d-md-flex" action="{% url 'global_search' %}" method="get" role="search">
+          <i class="bi bi-search"></i>
+          <input class="form-control" type="search" name="q" id="erp-search-input" value="{{ request.GET.q|default:'' }}" placeholder="Search" aria-label="Global search">
+          <kbd>⌘K</kbd>
+        </form>
+        {% if user.is_authenticated %}
+          <a class="erp-icon-btn d-md-none" href="{% url 'global_search' %}" title="Search" aria-label="Search"><i class="bi bi-search"></i></a>
+          <a class="erp-pill-btn d-none d-sm-inline-flex" href="{% url 'analytics:assistant' %}"><i class="bi bi-stars"></i><span>Ask AI</span></a>
+          <div class="erp-theme-switch" role="group" aria-label="Theme">
+            <button type="button" class="erp-theme-opt" data-theme-opt="light" onclick="erpSetTheme('light')" title="Light theme" aria-label="Light theme"><i class="bi bi-sun"></i></button>
+            <button type="button" class="erp-theme-opt" data-theme-opt="dark" onclick="erpSetTheme('dark')" title="Dark theme" aria-label="Dark theme"><i class="bi bi-moon-stars"></i></button>
+          </div>
+          <a class="erp-icon-btn position-relative" href="{% url 'notifications:list' %}" title="Notifications" aria-label="Notifications">
+            <i class="bi bi-bell"></i>
+            <span id="erp-notif-count" class="position-absolute top-0 start-100 translate-middle badge rounded-pill text-bg-danger {% if not unread_notifications %}d-none{% endif %}">{{ unread_notifications }}</span>
+          </a>
+        {% else %}
+          <div class="erp-theme-switch" role="group" aria-label="Theme">
+            <button type="button" class="erp-theme-opt" data-theme-opt="light" onclick="erpSetTheme('light')" title="Light theme" aria-label="Light theme"><i class="bi bi-sun"></i></button>
+            <button type="button" class="erp-theme-opt" data-theme-opt="dark" onclick="erpSetTheme('dark')" title="Dark theme" aria-label="Dark theme"><i class="bi bi-moon-stars"></i></button>
+          </div>
+          <a class="btn btn-primary" href="{% url 'accounts:login' %}">Sign in</a>
+        {% endif %}
+      </div>
+    </header>
+
+    <main class="erp-content">
+      {% block breadcrumbs %}{% endblock %}
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+</div>
+
+<div id="erp-toast-host" class="toast-container position-fixed top-0 end-0 p-3" style="z-index: 1090"></div>
+<div class="d-none">
+  {% for message in messages %}<span data-toast-item data-tags="{{ message.tags }}" data-text="{{ message }}"></span>{% endfor %}
+</div>
+
+<script>window.erpUser = { id: {% if user.is_authenticated %}{{ user.pk }}{% else %}0{% endif %}, theme: "{{ erp_theme }}" };</script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" defer></script>
+{% block vendor_js %}{% endblock %}
+<script src="{% static 'js/app.js' %}" defer></script>
+{% block extra_js %}{% endblock %}
+</body>
+</html>

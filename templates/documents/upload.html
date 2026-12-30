@@ -1,0 +1,119 @@
+{% extends "base.html" %}
+{% block title %}Upload documents{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+  <h1 class="h4 mb-0"><i class="bi bi-cloud-arrow-up me-2"></i>Upload documents</h1>
+  <a class="btn btn-outline-secondary btn-sm" href="{% url 'documents_documents_list' %}"><i class="bi bi-arrow-left me-1"></i>Documents</a>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-7">
+    <div class="erp-card">
+      <div id="dropzone" class="text-center p-5 rounded border border-2 border-dashed" style="border-color: var(--erp-border) !important; background: var(--erp-surface-2); cursor: pointer">
+        <i class="bi bi-cloud-arrow-up display-5 text-primary"></i>
+        <p class="mb-1 fw-semibold mt-2">Drag and drop files here</p>
+        <p class="small text-muted mb-0">or click to choose files. Multiple files are allowed.</p>
+        <input type="file" id="file-input" multiple class="d-none">
+      </div>
+      <ul id="file-list" class="list-group list-group-flush mt-3"></ul>
+      <div class="d-flex gap-2 mt-3">
+        <button class="btn btn-primary" id="upload-btn" type="button" disabled><i class="bi bi-upload me-1"></i>Upload</button>
+        <a class="btn btn-outline-secondary" href="{% url 'documents_documents_list' %}">Cancel</a>
+      </div>
+      <div id="upload-result" class="mt-3"></div>
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <div class="erp-card">
+      <h2 class="erp-card-title mb-3">Upload options</h2>
+      <div class="mb-3">
+        <label class="form-label" for="category">Category</label>
+        <select class="form-select" id="category">
+          <option value="">— No category —</option>
+          {% for category in categories %}<option value="{{ category.pk }}">{{ category.name }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="mb-3">
+        <label class="form-label" for="title_prefix">Title prefix (optional)</label>
+        <input class="form-control" id="title_prefix" placeholder="e.g. Contract - ">
+      </div>
+      <div class="mb-3">
+        <label class="form-label" for="visibility">Visibility</label>
+        <select class="form-select" id="visibility">
+          <option value="company">Company (everyone)</option>
+          <option value="roles">Selected roles</option>
+          <option value="private">Private (only me)</option>
+        </select>
+      </div>
+      <div class="mb-3">
+        <label class="form-label" for="tags">Tags</label>
+        <input class="form-control" id="tags" placeholder="finance, 2026, contract">
+      </div>
+      <div class="small text-muted">Files are stored in Cloudinary (signed URLs) when <code>CLOUDINARY_URL</code> is set, otherwise in the local media folder.</div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>
+(function () {
+  const dropzone = document.getElementById("dropzone");
+  const input = document.getElementById("file-input");
+  const list = document.getElementById("file-list");
+  const btn = document.getElementById("upload-btn");
+  const result = document.getElementById("upload-result");
+  let files = [];
+
+  function render() {
+    list.innerHTML = "";
+    files.forEach((file, index) => {
+      const li = document.createElement("li");
+      li.className = "list-group-item bg-transparent d-flex justify-content-between align-items-center";
+      li.innerHTML = '<span></span><button class="btn btn-sm btn-outline-danger" type="button">&times;</button>';
+      li.querySelector("span").textContent = file.name + " (" + Math.max(1, Math.round(file.size / 1024)) + " KB)";
+      li.querySelector("button").addEventListener("click", () => { files.splice(index, 1); render(); });
+      list.appendChild(li);
+    });
+    btn.disabled = files.length === 0;
+  }
+  function addFiles(fileList) {
+    files = files.concat(Array.from(fileList));
+    render();
+  }
+  dropzone.addEventListener("click", () => input.click());
+  input.addEventListener("change", () => addFiles(input.files));
+  ["dragenter", "dragover"].forEach((name) => dropzone.addEventListener(name, (event) => { event.preventDefault(); dropzone.classList.add("border-primary"); }));
+  ["dragleave", "drop"].forEach((name) => dropzone.addEventListener(name, (event) => { event.preventDefault(); dropzone.classList.remove("border-primary"); }));
+  dropzone.addEventListener("drop", (event) => addFiles(event.dataTransfer.files));
+
+  btn.addEventListener("click", async () => {
+    if (!files.length) return;
+    btn.disabled = true;
+    result.innerHTML = '<div class="alert alert-info py-2">Uploading ' + files.length + " file(s)...</div>";
+    const form = new FormData();
+    files.forEach((file) => form.append("files", file));
+    const category = document.getElementById("category").value;
+    if (category) form.append("category", category);
+    form.append("title_prefix", document.getElementById("title_prefix").value);
+    form.append("visibility", document.getElementById("visibility").value);
+    form.append("tags", document.getElementById("tags").value);
+    try {
+      const data = await window.erpFetch("/api/v1/documents/bulk-upload/", { method: "POST", body: form });
+      let html = '<div class="alert alert-success py-2">' + data.created.length + " document(s) uploaded.</div>";
+      if (data.errors && data.errors.length) {
+        html += '<div class="alert alert-warning py-2"><strong>Some files failed:</strong><ul class="mb-0">' + data.errors.map((e) => "<li>" + e.file + ": " + e.error + "</li>").join("") + "</ul></div>";
+      }
+      html += '<ul class="list-group">' + data.created.map((d) => '<li class="list-group-item bg-transparent">' + d.title + ' <span class="badge text-bg-secondary">' + (d.file_type || "file") + "</span></li>").join("") + "</ul>";
+      result.innerHTML = html;
+      files = [];
+      render();
+    } catch (err) {
+      result.innerHTML = '<div class="alert alert-danger py-2"></div>';
+      result.querySelector(".alert").textContent = "Upload failed: " + err.message;
+    } finally {
+      btn.disabled = files.length === 0;
+    }
+  });
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% load erp %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+  <h1 class="h4 mb-0"><i class="bi bi-journal-bookmark me-2"></i>{{ title }}</h1>
+  <div class="d-flex gap-2 flex-wrap">
+    <a class="btn btn-sm {% if report_type == 'trial-balance' %}btn-primary{% else %}btn-outline-secondary{% endif %}" href="{% url 'accounting:report' 'trial-balance' %}">Trial balance</a>
+    <a class="btn btn-sm {% if report_type == 'profit-loss' %}btn-primary{% else %}btn-outline-secondary{% endif %}" href="{% url 'accounting:report' 'profit-loss' %}">Profit &amp; loss</a>
+    <a class="btn btn-sm {% if report_type == 'balance-sheet' %}btn-primary{% else %}btn-outline-secondary{% endif %}" href="{% url 'accounting:report' 'balance-sheet' %}">Balance sheet</a>
+    <a class="btn btn-sm {% if report_type == 'cash-flow' %}btn-primary{% else %}btn-outline-secondary{% endif %}" href="{% url 'accounting:report' 'cash-flow' %}">Cash flow</a>
+    <button class="btn btn-sm btn-outline-secondary no-print" onclick="window.print()"><i class="bi bi-printer"></i></button>
+  </div>
+</div>
+
+<form class="erp-card mb-3 d-flex gap-2 align-items-end flex-wrap no-print" method="get">
+  {% if report_type == 'trial-balance' or report_type == 'balance-sheet' %}
+    <div><label class="form-label small mb-1">As of</label><input class="form-control form-control-sm" type="date" name="as_of" value="{{ as_of|date:'Y-m-d' }}"></div>
+  {% else %}
+    <div><label class="form-label small mb-1">Start date</label><input class="form-control form-control-sm" type="date" name="start" value="{{ start|date:'Y-m-d' }}"></div>
+    <div><label class="form-label small mb-1">End date</label><input class="form-control form-control-sm" type="date" name="end" value="{{ end|date:'Y-m-d' }}"></div>
+  {% endif %}
+  <button class="btn btn-sm btn-primary" type="submit">Apply</button>
+</form>
+
+<div class="erp-card">
+  <div class="d-flex justify-content-between mb-2"><strong>{{ active_company.name }}</strong><span class="text-muted small">Currency: {{ active_company.currency }}</span></div>
+  {% if report_type == 'trial-balance' %}
+    <div class="erp-table-wrap">
+    <table class="table table-sm mb-0">
+      <thead><tr><th>Code</th><th>Account</th><th>Type</th><th class="text-end">Debit</th><th class="text-end">Credit</th></tr></thead>
+      <tbody>
+        {% for row in report.rows %}
+          <tr><td>{{ row.code }}</td><td>{{ row.name }}</td><td>{{ row.type|title }}</td><td class="text-end">{{ row.debit|currency:active_company.currency }}</td><td class="text-end">{{ row.credit|currency:active_company.currency }}</td></tr>
+        {% empty %}<tr><td colspan="5" class="text-muted text-center py-3">No posted journals yet.</td></tr>{% endfor %}
+      </tbody>
+      <tfoot><tr class="fw-bold"><td colspan="3">Total</td><td class="text-end">{{ report.total_debit|currency:active_company.currency }}</td><td class="text-end">{{ report.total_credit|currency:active_company.currency }}</td></tr></tfoot>
+    </table>
+    </div>
+    {% if report.balanced %}<div class="badge text-bg-success">Balanced</div>{% else %}<div class="badge text-bg-danger">Out of balance</div>{% endif %}
+  {% elif report_type == 'profit-loss' %}
+    <div class="row g-4">
+      <div class="col-md-6">
+        <h2 class="h6">Income</h2>
+        <div class="erp-table-wrap"><table class="table table-sm mb-0"><tbody>{% for row in report.income %}<tr><td>{{ row.code }} {{ row.name }}</td><td class="text-end">{{ row.amount|currency:active_company.currency }}</td></tr>{% empty %}<tr><td class="text-muted">No income</td></tr>{% endfor %}</tbody>
+        <tfoot><tr class="fw-bold"><td>Total income</td><td class="text-end">{{ report.total_income|currency:active_company.currency }}</td></tr></tfoot></table></div>
+      </div>
+      <div class="col-md-6">
+        <h2 class="h6">Expenses</h2>
+        <div class="erp-table-wrap"><table class="table table-sm mb-0"><tbody>{% for row in report.expenses %}<tr><td>{{ row.code }} {{ row.name }}</td><td class="text-end">{{ row.amount|currency:active_company.currency }}</td></tr>{% empty %}<tr><td class="text-muted">No expenses</td></tr>{% endfor %}</tbody>
+        <tfoot><tr class="fw-bold"><td>Total expenses</td><td class="text-end">{{ report.total_expense|currency:active_company.currency }}</td></tr></tfoot></table></div>
+      </div>
+    </div>
+    <div class="alert {% if report.net_profit >= 0 %}alert-success{% else %}alert-danger{% endif %} d-flex justify-content-between mb-0"><strong>Net profit</strong><strong>{{ report.net_profit|currency:active_company.currency }}</strong></div>
+  {% elif report_type == 'balance-sheet' %}
+    <div class="row g-4">
+      <div class="col-md-6">
+        <h2 class="h6">Assets</h2>
+        <div class="erp-table-wrap"><table class="table table-sm mb-0"><tbody>{% for row in report.assets %}<tr><td>{{ row.code }} {{ row.name }}</td><td class="text-end">{{ row.amount|currency:active_company.currency }}</td></tr>{% empty %}<tr><td class="text-muted">No assets</td></tr>{% endfor %}</tbody>
+        <tfoot><tr class="fw-bold"><td>Total assets</td><td class="text-end">{{ report.total_assets|currency:active_company.currency }}</td></tr></tfoot></table></div>
+      </div>
+      <div class="col-md-6">
+        <h2 class="h6">Liabilities</h2>
+        <div class="erp-table-wrap"><table class="table table-sm mb-0"><tbody>{% for row in report.liabilities %}<tr><td>{{ row.code }} {{ row.name }}</td><td class="text-end">{{ row.amount|currency:active_company.currency }}</td></tr>{% empty %}<tr><td class="text-muted">No liabilities</td></tr>{% endfor %}</tbody>
+        <tfoot><tr class="fw-bold"><td>Total liabilities</td><td class="text-end">{{ report.total_liabilities|currency:active_company.currency }}</td></tr></tfoot></table></div>
+        <h2 class="h6 mt-3">Equity</h2>
+        <div class="erp-table-wrap"><table class="table table-sm mb-0"><tbody>{% for row in report.equity %}<tr><td>{{ row.code }} {{ row.name }}</td><td class="text-end">{{ row.amount|currency:active_company.currency }}</td></tr>{% endfor %}<tr><td>Retained earnings</td><td class="text-end">{{ report.retained_earnings|currency:active_company.currency }}</td></tr></tbody>
+        <tfoot><tr class="fw-bold"><td>Total equity</td><td class="text-end">{{ report.total_equity|currency:active_company.currency }}</td></tr></tfoot></table></div>
+      </div>
+    </div>
+  {% elif report_type == 'cash-flow' %}
+    <div class="erp-table-wrap">
+    <table class="table table-sm mb-0">
+      <tbody>
+        <tr><td>Operating activities</td><td class="text-end">{{ report.operating|currency:active_company.currency }}</td></tr>
+        <tr><td>Investing activities</td><td class="text-end">{{ report.investing|currency:active_company.currency }}</td></tr>
+        <tr><td>Financing activities</td><td class="text-end">{{ report.financing|currency:active_company.currency }}</td></tr>
+        <tr class="fw-bold"><td>Net change in cash</td><td class="text-end">{{ report.net_change|currency:active_company.currency }}</td></tr>
+        <tr><td>Opening cash</td><td class="text-end">{{ report.opening|currency:active_company.currency }}</td></tr>
+        <tr class="fw-bold"><td>Closing cash</td><td class="text-end">{{ report.closing|currency:active_company.currency }}</td></tr>
+      </tbody>
+    </table>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

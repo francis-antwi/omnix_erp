@@ -1,0 +1,188 @@
+{% extends "base.html" %}
+{% block title %}POS Terminal{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+  <div>
+    <h1 class="h4 mb-1"><i class="bi bi-cash-register me-2"></i>POS Terminal</h1>
+    <div class="text-muted small">Pick an open session, add products and take payment. Checkout creates and posts a sales invoice and payment.</div>
+  </div>
+  <div class="d-flex gap-2 flex-wrap">
+    <a class="btn btn-outline-secondary btn-sm" href="{% url 'pos_orders_list' %}"><i class="bi bi-bag me-1"></i>Orders</a>
+    <a class="btn btn-outline-secondary btn-sm" href="{% url 'pos_sessions_list' %}"><i class="bi bi-gear me-1"></i>Sessions</a>
+  </div>
+</div>
+
+{% if not sessions %}
+  <div class="erp-card text-center py-5">
+    <i class="bi bi-shop display-5 text-muted"></i>
+    <h2 class="h5 mt-2">No open POS session</h2>
+    <p class="text-muted mb-3">Open a session for a warehouse before you take sales at the counter.</p>
+    <a class="btn btn-primary" href="{% url 'pos_sessions_create' %}">Open a session</a>
+  </div>
+{% else %}
+<div class="row g-3">
+  <div class="col-lg-7">
+    <div class="erp-card mb-3">
+      <div class="row g-2 align-items-end">
+        <div class="col-md-6">
+          <label class="form-label small" for="session-select">POS session</label>
+          <select class="form-select" id="session-select">
+            {% for session in sessions %}<option value="{{ session.pk }}">{{ session.number }} · {{ session.warehouse }} (float {{ session.opening_float }})</option>{% endfor %}
+          </select>
+        </div>
+        <div class="col-md-6">
+          <label class="form-label small" for="product-search">Find product</label>
+          <input class="form-control" id="product-search" placeholder="Search name or SKU..." autocomplete="off">
+        </div>
+      </div>
+    </div>
+    <div class="erp-card">
+      <div class="erp-card-header"><h2 class="erp-card-title">Products</h2><span class="badge-soft">{{ products|length }} item(s)</span></div>
+      <div class="row g-2" id="product-grid" style="max-height:52vh;overflow:auto">
+        {% for product in products %}
+          <div class="col-6 col-md-4 product-card" data-name="{{ product.name|lower }}" data-sku="{{ product.sku|lower }}">
+            <button type="button" class="btn btn-outline-secondary w-100 text-start p-3 h-100" data-product-id="{{ product.pk }}" data-product-name="{{ product.name }}" data-product-price="{{ product.sale_price }}">
+              <div class="fw-semibold small">{{ product.name }}</div>
+              <div class="small text-muted">{{ product.sku }}</div>
+              <div class="fw-bold mt-1">{{ product.sale_price|floatformat:2 }}</div>
+            </button>
+          </div>
+        {% empty %}<div class="text-muted col-12 text-center py-4">No active goods products. Add products in Inventory first.</div>{% endfor %}
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <div class="erp-card mb-3">
+      <div class="erp-card-header"><h2 class="erp-card-title">Cart</h2><button class="btn btn-sm btn-link p-0" type="button" id="clear-cart">Clear</button></div>
+      <div class="erp-table-wrap">
+      <table class="table table-sm">
+        <thead><tr><th>Item</th><th style="width:90px">Qty</th><th class="text-end">Price</th><th class="text-end">Line</th><th></th></tr></thead>
+        <tbody id="cart-body"><tr id="cart-empty"><td colspan="5" class="text-muted text-center py-3">Cart is empty.</td></tr></tbody>
+      </table>
+      </div>
+      <div class="d-flex justify-content-between"><span>Subtotal</span><span id="cart-subtotal">0.00</span></div>
+      <div class="d-flex justify-content-between fw-bold fs-5"><span>Total</span><span id="cart-total">0.00</span></div>
+    </div>
+    <div class="erp-card">
+      <h2 class="erp-card-title mb-3">Payment</h2>
+      <div class="row g-2">
+        <div class="col-6">
+          <label class="form-label small" for="payment-method">Method</label>
+          <select class="form-select" id="payment-method"><option value="cash">Cash</option><option value="card">Card</option><option value="bank">Bank transfer</option><option value="mobile_money">Mobile money</option></select>
+        </div>
+        <div class="col-6">
+          <label class="form-label small" for="amount-tendered">Amount tendered</label>
+          <input class="form-control" id="amount-tendered" type="number" min="0" step="0.01" placeholder="0.00">
+        </div>
+      </div>
+      <div class="d-flex justify-content-between small mt-2"><span>Change due</span><span id="change-due">0.00</span></div>
+      <button class="btn btn-success w-100 mt-3" id="checkout-btn" type="button" disabled><i class="bi bi-check2-circle me-1"></i>Complete sale</button>
+      <div id="checkout-result" class="mt-3"></div>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+<div class="erp-card mt-3">
+  <div class="erp-card-header"><h2 class="erp-card-title">Recent POS orders</h2></div>
+  <div class="erp-table-wrap">
+  <table class="table table-sm mb-0">
+    <thead><tr><th>Number</th><th>Session</th><th>Invoice</th><th>Method</th><th class="text-end">Total</th><th>Status</th><th class="text-end">Receipt</th></tr></thead>
+    <tbody>
+      {% for order in recent_orders %}
+        <tr><td>{{ order.number }}</td><td>{{ order.session }}</td><td>{% if order.invoice %}<a href="{% url 'sales_invoices_detail' order.invoice.pk %}">{{ order.invoice.number }}</a>{% else %}—{% endif %}</td><td>{{ order.get_payment_method_display }}</td><td class="text-end">{{ order.total|floatformat:2 }}</td><td>{{ order.get_status_display }}</td><td class="text-end"><a class="btn btn-sm btn-outline-secondary" href="{% url 'pos:order_receipt' order.pk %}" target="_blank" rel="noopener" title="Print thermal receipt"><i class="bi bi-printer"></i></a></td></tr>
+      {% empty %}<tr><td colspan="7" class="text-muted text-center py-3">No sales yet.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+  </div>
+</div>
+{% endblock %}
+{% block extra_js %}
+{% if sessions %}
+<script>
+(function () {
+  const cart = new Map();
+  const cartBody = document.getElementById("cart-body");
+  const emptyRow = document.getElementById("cart-empty");
+  const checkoutBtn = document.getElementById("checkout-btn");
+  const tendered = document.getElementById("amount-tendered");
+
+  function fmt(n) { return Number(n || 0).toFixed(2); }
+  function totals() {
+    let sub = 0;
+    cart.forEach((item) => { sub += item.quantity * item.unit_price; });
+    document.getElementById("cart-subtotal").textContent = fmt(sub);
+    document.getElementById("cart-total").textContent = fmt(sub);
+    const change = Math.max(0, Number(tendered.value || 0) - sub);
+    document.getElementById("change-due").textContent = fmt(change);
+    checkoutBtn.disabled = cart.size === 0;
+  }
+  function render() {
+    cartBody.querySelectorAll("tr.cart-line").forEach((row) => row.remove());
+    emptyRow.style.display = cart.size ? "none" : "";
+    cart.forEach((item, id) => {
+      const tr = document.createElement("tr");
+      tr.className = "cart-line";
+      tr.innerHTML = '<td class="small"></td><td><input class="form-control form-control-sm cart-qty" type="number" min="1" step="1"></td><td class="text-end small"></td><td class="text-end small"></td><td class="text-end"><button class="btn btn-sm btn-link text-danger p-0" type="button">&times;</button></td>';
+      tr.children[0].textContent = item.name;
+      const qty = tr.querySelector(".cart-qty");
+      qty.value = item.quantity;
+      qty.addEventListener("change", () => { item.quantity = Math.max(1, Number(qty.value || 1)); render(); });
+      tr.children[2].textContent = fmt(item.unit_price);
+      tr.children[3].textContent = fmt(item.quantity * item.unit_price);
+      tr.querySelector("button").addEventListener("click", () => { cart.delete(id); render(); });
+      cartBody.appendChild(tr);
+    });
+    totals();
+  }
+  document.querySelectorAll(".product-card button").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const id = btn.getAttribute("data-product-id");
+      if (cart.has(id)) { cart.get(id).quantity += 1; }
+      else { cart.set(id, { name: btn.getAttribute("data-product-name"), unit_price: Number(btn.getAttribute("data-product-price") || 0), quantity: 1 }); }
+      render();
+    });
+  });
+  document.getElementById("product-search").addEventListener("input", (event) => {
+    const term = event.target.value.trim().toLowerCase();
+    document.querySelectorAll(".product-card").forEach((card) => {
+      const match = !term || card.getAttribute("data-name").includes(term) || card.getAttribute("data-sku").includes(term);
+      card.style.display = match ? "" : "none";
+    });
+  });
+  document.getElementById("clear-cart").addEventListener("click", () => { cart.clear(); render(); });
+  tendered.addEventListener("input", totals);
+  checkoutBtn.addEventListener("click", async () => {
+    if (!cart.size) return;
+    checkoutBtn.disabled = true;
+    const result = document.getElementById("checkout-result");
+    const items = Array.from(cart.entries()).map(([id, item]) => ({ product_id: Number(id), quantity: item.quantity }));
+    try {
+      const data = await window.erpFetch("{% url 'pos:checkout_api' %}", {
+        method: "POST",
+        json: {
+          session_id: Number(document.getElementById("session-select").value),
+          items,
+          payment_method: document.getElementById("payment-method").value,
+          amount_tendered: tendered.value ? Number(tendered.value) : null,
+        },
+      });
+      result.innerHTML = '<div class="alert alert-success py-2 mb-0 d-flex justify-content-between align-items-center gap-2 flex-wrap"><span></span><a class="btn btn-sm btn-primary" target="_blank" rel="noopener"><i class="bi bi-printer me-1"></i>Print receipt</a></div>';
+      result.querySelector("span").textContent = "Sale " + data.order_number + " complete. Invoice " + (data.invoice_number || "—") + ". Change: " + data.change;
+      const receiptLink = result.querySelector("a");
+      if (data.receipt_url) { receiptLink.href = data.receipt_url + "?autoprint=1"; } else { receiptLink.remove(); }
+      cart.clear();
+      tendered.value = "";
+      render();
+    } catch (err) {
+      result.innerHTML = '<div class="alert alert-danger py-2 mb-0"></div>';
+      result.querySelector(".alert").textContent = "Checkout failed: " + err.message;
+    } finally {
+      checkoutBtn.disabled = cart.size === 0;
+    }
+  });
+  render();
+})();
+</script>
+{% endif %}
+{% endblock %}

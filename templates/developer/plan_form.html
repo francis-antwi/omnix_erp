@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block title %}{% if target %}Edit plan{% else %}New plan{% endif %} · Developer{% endblock %}
+{% block content %}
+<div class="erp-card">
+  <div class="erp-card-header flex-wrap gap-2">
+    <h1 class="erp-card-title"><i class="bi bi-tags me-2"></i>{% if target %}Edit plan{% else %}New plan{% endif %}</h1>
+    <a class="btn btn-sm btn-outline-secondary" href="{% url 'developer:plans' %}"><i class="bi bi-arrow-left me-1"></i>All plans</a>
+  </div>
+  {% include "developer/_nav.html" %}
+  {% if form.non_field_errors %}<div class="alert alert-danger py-2">{% for error in form.non_field_errors %}<div>{{ error }}</div>{% endfor %}</div>{% endif %}
+  <form method="post" novalidate>
+    {% csrf_token %}
+    <div class="row g-3">
+      <div class="col-12 col-md-6">
+        <label class="form-label" for="{{ form.name.id_for_label }}">Name</label>{{ form.name }}
+        {% for error in form.name.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+      </div>
+      <div class="col-12 col-md-6">
+        <label class="form-label" for="{{ form.slug.id_for_label }}">Slug</label>{{ form.slug }}
+        <div class="form-text">Leave empty to build it from the name.</div>
+        {% for error in form.slug.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+      </div>
+      <div class="col-12">
+        <label class="form-label" for="{{ form.description.id_for_label }}">Description</label>{{ form.description }}
+        {% for error in form.description.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+      </div>
+      <div class="col-12 col-md-4">
+        <label class="form-label" for="{{ form.monthly_price.id_for_label }}">Monthly price</label>{{ form.monthly_price }}
+        {% for error in form.monthly_price.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+      </div>
+      <div class="col-12 col-md-4">
+        <label class="form-label" for="{{ form.quarterly_price.id_for_label }}">Quarterly price</label>{{ form.quarterly_price }}
+        {% for error in form.quarterly_price.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+      </div>
+      <div class="col-12 col-md-4">
+        <label class="form-label" for="{{ form.annual_price.id_for_label }}">Annual price</label>{{ form.annual_price }}
+        {% for error in form.annual_price.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+      </div>
+      <div class="col-6 col-md-3">
+        <label class="form-label" for="{{ form.currency.id_for_label }}">Currency</label>{{ form.currency }}
+        {% for error in form.currency.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+      </div>
+      <div class="col-6 col-md-3">
+        <label class="form-label" for="{{ form.sort_order.id_for_label }}">Sort order</label>{{ form.sort_order }}
+        {% for error in form.sort_order.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+      </div>
+      <div class="col-6 col-md-3">
+        <label class="form-label" for="{{ form.max_users.id_for_label }}">Max users</label>{{ form.max_users }}
+        <div class="form-text">Use 0 for no limit.</div>
+        {% for error in form.max_users.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+      </div>
+      <div class="col-12 col-md-6 d-flex flex-column justify-content-end gap-2">
+        <div class="form-check">{{ form.is_active }}<label class="form-check-label" for="{{ form.is_active.id_for_label }}">Active (shown at sign-up)</label></div>
+        <div class="form-check">{{ form.is_default }}<label class="form-check-label" for="{{ form.is_default.id_for_label }}">Default plan at sign-up</label></div>
+      </div>
+      <div class="col-12">
+        <label class="form-label">Allowed modules</label>
+        <div class="form-text mb-2">Leave all unchecked to allow every module. Dashboard, team members, notifications and billing are always allowed.</div>
+        <div class="row g-2">
+          {% for checkbox in form.allowed_modules %}
+            <div class="col-6 col-md-4">
+              <div class="form-check">{{ checkbox.tag }}<label class="form-check-label" for="{{ checkbox.id_for_label }}">{{ checkbox.choice_label }}</label></div>
+            </div>
+          {% endfor %}
+        </div>
+        {% for error in form.allowed_modules.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+      </div>
+    </div>
+    <div class="d-flex gap-2 mt-4 flex-wrap">
+      <button class="btn btn-primary" type="submit"><i class="bi bi-check2 me-1"></i>{% if target %}Save plan{% else %}Create plan{% endif %}</button>
+      <a class="btn btn-outline-secondary" href="{% url 'developer:plans' %}">Cancel</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

@@ -1,0 +1,44 @@
+{% extends "auth_base.html" %}
+{% block title %}Sign in{% endblock %}
+{% block content %}
+<h1 class="h4 mb-1">Welcome back</h1>
+<p class="text-muted small mb-4">Sign in to your company workspace.</p>
+<form method="post" novalidate>
+  {% csrf_token %}
+  {% if form.non_field_errors %}<div class="alert alert-danger py-2">{% for error in form.non_field_errors %}<div>{{ error }}</div>{% endfor %}</div>{% endif %}
+  {% for hidden in form.hidden_fields %}{{ hidden }}{% endfor %}
+  <div class="mb-3">
+    <label class="form-label" for="{{ form.email.id_for_label }}"><i class="bi bi-envelope me-1"></i>Work email</label>
+    {{ form.email }}
+    {% for error in form.email.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+  </div>
+  <div class="mb-3">
+    <div class="d-flex justify-content-between align-items-center">
+      <label class="form-label" for="{{ form.password.id_for_label }}"><i class="bi bi-lock me-1"></i>Password</label>
+      <a class="small erp-auth-link-quiet" href="{% url 'accounts:password_reset' %}">Forgot password?</a>
+    </div>
+    <div class="erp-password-wrap">
+      {{ form.password }}
+      <button class="erp-password-toggle" type="button" data-password-toggle="{{ form.password.id_for_label }}" aria-label="Show password" aria-pressed="false"><i class="bi bi-eye"></i></button>
+    </div>
+    {% for error in form.password.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+  </div>
+  {% if captcha %}
+    <div class="erp-captcha-box mb-3">
+      <label class="form-label small fw-semibold" for="{{ form.captcha_answer.id_for_label }}"><i class="bi bi-shield-check me-1"></i>Security check: {{ captcha.captcha_question }}</label>
+      <input type="hidden" name="captcha_token" value="{{ captcha.captcha_token }}">
+      {{ form.captcha_answer }}
+      {% for error in form.captcha_answer.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+    </div>
+  {% endif %}
+  <div class="erp-terms-box form-check">
+    {{ form.remember_me }}
+    <label class="form-check-label" for="{{ form.remember_me.id_for_label }}">Remember me for 30 days</label>
+  </div>
+  <button class="btn btn-primary w-100 py-2 mt-4" type="submit"><i class="bi bi-box-arrow-in-right me-1"></i>Sign in</button>
+</form>
+<div class="erp-auth-footer">
+  <span class="text-muted small">New to {{ site_name }}?</span>
+  <a class="small" href="{% url 'accounts:register' %}">Create a company account</a>
+</div>
+{% endblock %}

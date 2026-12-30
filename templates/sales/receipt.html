@@ -1,0 +1,45 @@
+{% extends "print/thermal.html" %}
+{% load erp %}
+{% block title %}Receipt {{ invoice.number }}{% endblock %}
+{% block back_link %}<a href="{% url 'sales_invoices_detail' invoice.pk %}">Invoice {{ invoice.number }}</a>{% endblock %}
+{% block receipt %}
+  <div class="center">
+    <div class="brand">{{ company.name }}</div>
+    {% if company.address %}<div>{{ company.address|linebreaksbr }}</div>{% endif %}
+    {% if company.city or company.state or company.country %}
+      <div>{% if company.city %}{{ company.city }}{% endif %}{% if company.state %}{% if company.city %}, {% endif %}{{ company.state }}{% endif %}{% if company.country %}{% if company.city or company.state %} &middot; {% endif %}{{ company.country }}{% endif %}</div>
+    {% endif %}
+    {% if company.phone or company.email %}
+      <div>{% if company.phone %}{{ company.phone }}{% endif %}{% if company.phone and company.email %} &middot; {% endif %}{% if company.email %}{{ company.email }}{% endif %}</div>
+    {% endif %}
+    {% if company.tax_id %}<div>Tax ID: {{ company.tax_id }}</div>{% endif %}
+  </div>
+  <hr class="rule">
+  <div class="heading">RECEIPT</div>
+  <hr class="rule">
+  <div class="line"><span>Receipt</span><span>{{ invoice.number }}</span></div>
+  <div class="line"><span>Date</span><span>{{ invoice.invoice_date|date:"d M Y" }}</span></div>
+  {% if invoice.due_date %}<div class="line"><span>Due</span><span>{{ invoice.due_date|date:"d M Y" }}</span></div>{% endif %}
+  <div class="line"><span>Customer</span><span>{{ invoice.customer_name }}</span></div>
+  {% if invoice.warehouse %}<div class="line"><span>Warehouse</span><span>{{ invoice.warehouse.name }}</span></div>{% endif %}
+  <hr class="rule">
+  {% for item in items %}
+    <div class="item">
+      <div class="item-name">{{ item.description }}{% if item.product %} <span class="sku">({{ item.product.sku }})</span>{% endif %}</div>
+      <div class="item-row"><span>{{ item.quantity|floatformat:"-2" }} x {{ item.unit_price|currency:company.currency }}</span><span>{{ item.line_total|currency:company.currency }}</span></div>
+    </div>
+  {% empty %}
+    <div class="center">No lines on this invoice.</div>
+  {% endfor %}
+  <hr class="rule">
+  <div class="line"><span>Subtotal</span><span>{{ invoice.subtotal|currency:company.currency }}</span></div>
+  {% if invoice.discount_amount %}<div class="line"><span>Discount</span><span>-{{ invoice.discount_amount|currency:company.currency }}</span></div>{% endif %}
+  {% if invoice.tax_amount %}<div class="line"><span>Tax</span><span>{{ invoice.tax_amount|currency:company.currency }}</span></div>{% endif %}
+  <div class="line total-row"><span>TOTAL</span><span>{{ invoice.total|currency:company.currency }}</span></div>
+  <hr class="rule">
+  <div class="line"><span>Paid</span><span>{{ invoice.amount_paid|currency:company.currency }}</span></div>
+  {% if invoice.balance_due %}<div class="line total-row"><span>BALANCE DUE</span><span>{{ invoice.balance_due|currency:company.currency }}</span></div>{% endif %}
+  <hr class="rule">
+  <div class="footer">Thank you for your business.</div>
+  <div class="footer">Receipt {{ invoice.number }} &middot; {{ invoice.invoice_date|date:"d M Y" }}</div>
+{% endblock %}

@@ -1,0 +1,54 @@
+{% extends "core/detail.html" %}
+{% load erp %}
+{% block title %}Visit {{ object.visitor.full_name }}{% endblock %}
+{% block subtitle %}<span class="me-2">{{ object|status_badge }}</span><span class="text-muted small">{{ object.purpose }}</span>{% endblock %}
+{% block actions %}
+  <a class="btn btn-outline-secondary" href="{% url 'visitors_visits_list' %}"><i class="bi bi-arrow-left me-1"></i>Visits</a>
+  {% if object.status == 'registered' and user|has_perm:"visitors.update" %}
+    <form method="post" action="{% url 'visitors:visit_check_in' object.pk %}">{% csrf_token %}<button class="btn btn-success" type="submit"><i class="bi bi-box-arrow-in-right me-1"></i>Check in</button></form>
+  {% endif %}
+  {% if object.status == 'checked_in' and user|has_perm:"visitors.update" %}
+    <form method="post" action="{% url 'visitors:visit_check_out' object.pk %}">{% csrf_token %}<button class="btn btn-warning" type="submit"><i class="bi bi-box-arrow-right me-1"></i>Check out</button></form>
+  {% endif %}
+  <a class="btn btn-outline-secondary" href="{% url 'visitors:visit_pass' object.pass_code %}"><i class="bi bi-qr-code me-1"></i>QR pass</a>
+  <a class="btn btn-primary" href="{% url 'visitors_visits_update' object.pk %}"><i class="bi bi-pencil me-1"></i>Edit</a>
+{% endblock %}
+{% block detail_content %}
+<div class="row g-3">
+  <div class="col-lg-4">
+    <div class="erp-card text-center">
+      <h2 class="erp-card-title mb-3">Visitor pass</h2>
+      {% if qr_code %}<img src="{{ qr_code }}" alt="Visit QR code" width="220" height="220" class="rounded border bg-white p-2 mb-3">{% endif %}
+      <div class="fw-bold">{{ object.visitor.full_name }}</div>
+      <div class="small text-muted">{{ object.visitor.company_name|default:"—" }}</div>
+      <div class="small text-muted mt-1">Pass code: <code>{{ object.pass_code }}</code></div>
+      <a class="btn btn-sm btn-outline-secondary mt-2" href="{% url 'visitors:visit_pass' object.pass_code %}">Printable pass</a>
+    </div>
+  </div>
+  <div class="col-lg-8">
+    <div class="erp-card mb-3">
+      <h2 class="erp-card-title mb-3">Visit details</h2>
+      <div class="row g-3">
+        <div class="col-sm-6"><div class="small text-muted">Host</div><div class="fw-semibold">{% if object.host %}{{ object.host.get_full_name|default:object.host.email }}{% else %}—{% endif %}</div></div>
+        <div class="col-sm-6"><div class="small text-muted">Status</div><div>{{ object|status_badge }}</div></div>
+        <div class="col-sm-6"><div class="small text-muted">Scheduled start</div><div class="fw-semibold">{{ object.scheduled_start|date:"Y-m-d H:i" }}</div></div>
+        <div class="col-sm-6"><div class="small text-muted">Scheduled end</div><div class="fw-semibold">{{ object.scheduled_end|date:"Y-m-d H:i"|default:"—" }}</div></div>
+        <div class="col-sm-6"><div class="small text-muted">Checked in</div><div class="fw-semibold">{{ object.check_in|date:"Y-m-d H:i"|default:"—" }}</div></div>
+        <div class="col-sm-6"><div class="small text-muted">Checked out</div><div class="fw-semibold">{{ object.check_out|date:"Y-m-d H:i"|default:"—" }}</div></div>
+        <div class="col-12"><div class="small text-muted">Purpose</div><div class="fw-semibold">{{ object.purpose }}</div></div>
+        {% if object.notes %}<div class="col-12"><div class="small text-muted">Notes</div><div>{{ object.notes }}</div></div>{% endif %}
+      </div>
+    </div>
+    <div class="erp-card">
+      <h2 class="erp-card-title mb-3">Visitor</h2>
+      <div class="row g-3">
+        <div class="col-sm-6"><div class="small text-muted">Name</div><div class="fw-semibold">{{ object.visitor.full_name }}</div></div>
+        <div class="col-sm-6"><div class="small text-muted">Company</div><div class="fw-semibold">{{ object.visitor.company_name|default:"—" }}</div></div>
+        <div class="col-sm-6"><div class="small text-muted">Phone</div><div class="fw-semibold">{{ object.visitor.phone|default:"—" }}</div></div>
+        <div class="col-sm-6"><div class="small text-muted">Email</div><div class="fw-semibold">{{ object.visitor.email|default:"—" }}</div></div>
+        <div class="col-sm-6"><div class="small text-muted">ID number</div><div class="fw-semibold">{{ object.visitor.id_number|default:"—" }}</div></div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

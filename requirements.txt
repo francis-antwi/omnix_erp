@@ -1,0 +1,26 @@
+# Omnix - pinned runtime dependencies (Python 3.12 / 3.13)
+Django==5.2.20
+djangorestframework==3.18.3
+djangorestframework-simplejwt==5.5.1
+django-filter==26.2
+drf-spectacular==0.30.0
+django-cors-headers==4.9.0
+channels==4.3.2
+channels-redis==4.3.0
+daphne==4.2.3
+celery==5.7.0
+django-celery-beat==2.9.0
+django-celery-results==2.6.0
+redis==8.2.1
+django-redis==7.0.0
+gunicorn==27.0.1
+whitenoise[brotli]==6.12.0
+dj-database-url==3.2.0
+psycopg[binary]==3.3.11
+cloudinary==1.49.0
+reportlab==5.2.0
+openpyxl==3.1.5
+pillow==13.0.0
+pyotp==2.12.5
+qrcode[pil]==8.3.1
+cryptography==51.0.1

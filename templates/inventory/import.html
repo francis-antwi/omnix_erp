@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<nav aria-label="breadcrumb" class="mb-3">
+  <ol class="breadcrumb mb-0 small">
+    <li class="breadcrumb-item"><a href="{% url 'dashboard:home' %}">Dashboard</a></li>
+    <li class="breadcrumb-item"><a href="{% url list_url %}">{{ list_label }}</a></li>
+    <li class="breadcrumb-item active">Import CSV</li>
+  </ol>
+</nav>
+
+<div class="erp-card">
+  <div class="erp-card-header">
+    <h1 class="erp-card-title"><i class="bi bi-upload me-2"></i>{{ title }}</h1>
+  </div>
+  <p class="text-muted small">Upload a CSV file. The app checks every row first and shows the problems. Nothing is saved until you click Save.</p>
+  <ul class="small mb-3">
+    {% for line in help %}<li>{{ line }}</li>{% endfor %}
+  </ul>
+  <div class="small mb-3">
+    <div class="text-muted mb-1">Example file:</div>
+    <pre class="bg-body-tertiary border rounded p-2 mb-0" style="white-space:pre-wrap">{{ example }}</pre>
+  </div>
+  <form method="post" enctype="multipart/form-data" class="d-flex gap-2 flex-wrap align-items-end">
+    {% csrf_token %}
+    <input type="hidden" name="stage" value="preview">
+    <div>
+      <label class="form-label" for="import-file">CSV file</label>
+      <input class="form-control" id="import-file" type="file" name="file" accept=".csv,text/csv" required>
+    </div>
+    <button class="btn btn-primary" type="submit"><i class="bi bi-search me-1"></i>Check file</button>
+    <a class="btn btn-outline-secondary" href="{% url list_url %}">Cancel</a>
+  </form>
+</div>
+
+{% if result %}
+<div class="erp-card mt-3">
+  <div class="erp-card-header">
+    <h2 class="erp-card-title">Check result</h2>
+  </div>
+  {% if result.can_import %}
+    <div class="alert alert-success py-2">{{ result.rows|length }} row(s) checked. No errors. Review the rows, then save.</div>
+  {% else %}
+    <div class="alert alert-danger py-2">{{ result.error_count }} row(s) have errors. Fix the file and check it again. Nothing was saved.</div>
+  {% endif %}
+  <div class="erp-table-wrap">
+    <table class="table table-sm align-middle mb-0">
+      <thead>
+        <tr>
+          <th>Line</th>
+          <th>Action</th>
+          {% for key, label, required in columns %}<th>{{ label }}{% if required %} <span class="text-danger">*</span>{% endif %}</th>{% endfor %}
+          {% if kind == "stock" %}
+            <th class="text-end">Existing</th>
+            <th class="text-end">Imported</th>
+            <th class="text-end">Difference</th>
+          {% endif %}
+          <th>Check</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in result.rows %}
+          <tr{% if row.errors %} class="erp-row-error"{% endif %}>
+            <td>{{ row.line }}</td>
+            <td><span class="badge {% if row.errors %}text-bg-danger{% elif row.action == 'unchanged' %}text-bg-secondary{% else %}text-bg-primary{% endif %}">{{ row.action_label }}</span></td>
+            {% for value in row.values %}<td>{{ value }}</td>{% endfor %}
+            {% if kind == "stock" %}
+              <td class="text-end">{{ row.data.existing }}</td>
+              <td class="text-end">{% if row.data.imported is not None %}{{ row.data.imported }}{% else %}<span class="text-muted">&mdash;</span>{% endif %}</td>
+              <td class="text-end">{% if row.data.imported is not None and not row.errors %}{% if row.data.difference > 0 %}+{% endif %}{{ row.data.difference }}{% else %}<span class="text-muted">&mdash;</span>{% endif %}</td>
+            {% endif %}
+            <td class="small">
+              {% if row.errors %}
+                {% for error in row.errors %}<div class="text-danger">{{ error }}</div>{% endfor %}
+              {% else %}{{ row.detail }}{% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="d-flex gap-2 mt-3 flex-wrap">
+    {% if result.can_import %}
+      <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="stage" value="import">
+        <textarea name="csv_text" class="d-none" readonly>
+{{ csv_text }}</textarea>
+        <button class="btn btn-success" type="submit"><i class="bi bi-check2 me-1"></i>Save {{ result.rows|length }} row(s)</button>
+      </form>
+    {% endif %}
+    <a class="btn btn-outline-secondary" href="{{ request.path }}">Choose another file</a>
+    <a class="btn btn-outline-secondary" href="{% url list_url %}">Cancel</a>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

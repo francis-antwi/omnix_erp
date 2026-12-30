@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+{% block title %}Users · Developer{% endblock %}
+{% block content %}
+<div class="erp-card">
+  <div class="erp-card-header flex-wrap gap-2">
+    <div>
+      <h1 class="erp-card-title"><i class="bi bi-people me-2"></i>Users</h1>
+      <div class="text-muted small mt-1">{{ total_count }} user(s) across every company.</div>
+    </div>
+    <a class="btn btn-sm btn-primary" href="{% url 'developer:user_create' %}"><i class="bi bi-person-plus me-1"></i>New user</a>
+  </div>
+  {% include "developer/_nav.html" %}
+
+  <form method="get" class="row g-2 align-items-end mb-3">
+    <div class="col-12 col-md-4">
+      <label class="form-label small" for="user-q">Search</label>
+      <input class="form-control form-control-sm" id="user-q" type="search" name="q" value="{{ query }}" placeholder="Name, email or company">
+    </div>
+    <div class="col-6 col-md-3">
+      <label class="form-label small" for="user-company">Company</label>
+      <select class="form-select form-select-sm" id="user-company" name="company">
+        <option value="">All companies</option>
+        {% for company in companies %}
+          <option value="{{ company.pk }}" {% if company_filter == company.pk|stringformat:"s" %}selected{% endif %}>{{ company.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-6 col-md-3">
+      <label class="form-label small" for="user-status">Status</label>
+      <select class="form-select form-select-sm" id="user-status" name="status">
+        <option value="">All users</option>
+        <option value="active" {% if status_filter == "active" %}selected{% endif %}>Active</option>
+        <option value="inactive" {% if status_filter == "inactive" %}selected{% endif %}>Inactive</option>
+        <option value="staff" {% if status_filter == "staff" %}selected{% endif %}>Staff / superuser</option>
+      </select>
+    </div>
+    <div class="col-12 col-md-auto">
+      <button class="btn btn-sm btn-outline-secondary w-100" type="submit"><i class="bi bi-funnel me-1"></i>Filter</button>
+    </div>
+  </form>
+
+  <div class="erp-table-wrap">
+    <table class="table table-hover align-middle mb-0">
+      <thead>
+        <tr><th>User</th><th>Company</th><th>Role</th><th>Flags</th><th>Joined</th><th class="text-end">Actions</th></tr>
+      </thead>
+      <tbody>
+        {% for item in page_obj %}
+          <tr>
+            <td>
+              <div class="fw-semibold">{{ item.get_full_name|default:item.email }}</div>
+              <div class="small text-muted">{{ item.email }}{% if item.phone %} · {{ item.phone }}{% endif %}</div>
+            </td>
+            <td>{% if item.company %}<a href="{% url 'developer:company_detail' item.company.pk %}">{{ item.company.name }}</a>{% else %}<span class="text-muted">None</span>{% endif %}</td>
+            <td>{{ item.role.name|default:"—" }}</td>
+            <td>
+              {% if item.is_active %}<span class="badge text-bg-success">Active</span>{% else %}<span class="badge text-bg-danger">Inactive</span>{% endif %}
+              {% if item.is_staff %}<span class="badge text-bg-info">Staff</span>{% endif %}
+              {% if item.is_superuser %}<span class="badge text-bg-dark">Superuser</span>{% endif %}
+              {% if item.is_locked %}<span class="badge text-bg-warning">Locked</span>{% endif %}
+            </td>
+            <td class="small">{{ item.date_joined|date:"Y-m-d" }}</td>
+            <td class="text-end text-nowrap">
+              <a class="btn btn-sm btn-outline-secondary" href="{% url 'developer:user_edit' item.pk %}" title="Edit"><i class="bi bi-pencil"></i></a>
+              {% if item.pk != request.user.pk %}
+                <form method="post" action="{% url 'developer:user_toggle' item.pk %}" class="d-inline">
+                  {% csrf_token %}
+                  <button class="btn btn-sm btn-outline-{% if item.is_active %}danger{% else %}success{% endif %}" type="submit" title="{% if item.is_active %}Deactivate{% else %}Activate{% endif %}"><i class="bi {% if item.is_active %}bi-person-slash{% else %}bi-person-check{% endif %}"></i></button>
+                </form>
+              {% endif %}
+            </td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="6" class="text-center text-muted py-4">No users match this filter.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  {% if page_obj.paginator.num_pages > 1 %}
+    <nav class="mt-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+      <span class="small text-muted">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
+      <ul class="pagination pagination-sm mb-0">
+        {% if page_obj.has_previous %}<li class="page-item"><a class="page-link" href="?page={{ page_obj.previous_page_number }}&q={{ query|urlencode }}&company={{ company_filter }}&status={{ status_filter }}">&laquo;</a></li>{% endif %}
+        <li class="page-item active"><span class="page-link">{{ page_obj.number }}</span></li>
+        {% if page_obj.has_next %}<li class="page-item"><a class="page-link" href="?page={{ page_obj.next_page_number }}&q={{ query|urlencode }}&company={{ company_filter }}&status={{ status_filter }}">&raquo;</a></li>{% endif %}
+      </ul>
+    </nav>
+  {% endif %}
+</div>
+{% endblock %}

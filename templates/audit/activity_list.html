@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Activity log{% endblock %}
+{% block content %}
+<div class="erp-card">
+  <div class="erp-card-header flex-wrap gap-2">
+    <h1 class="erp-page-title"><i class="bi bi-clock-history me-2"></i>Activity log</h1>
+    <form method="get" class="d-flex"><input class="form-control form-control-sm" type="search" name="q" value="{{ query }}" placeholder="Filter by path or object..."><button class="btn btn-sm btn-outline-secondary ms-1" type="submit"><i class="bi bi-search"></i></button></form>
+  </div>
+  <div class="erp-table-wrap">
+    <table class="table table-sm align-middle mb-0" data-datatable>
+      <thead><tr><th>When</th><th>User</th><th>Action</th><th>Object</th><th>Method &amp; path</th><th>IP</th></tr></thead>
+      <tbody>
+        {% for log in logs %}
+          <tr>
+            <td class="small text-nowrap">{{ log.created_at|date:"Y-m-d H:i:s" }}</td>
+            <td class="small">{{ log.user.email|default:"system" }}</td>
+            <td><span class="badge text-bg-secondary">{{ log.action_label|capfirst }}</span></td>
+            <td class="small">{{ log.object_repr|default:"—" }}</td>
+            <td class="small"><code>{{ log.method }} {{ log.path|truncatechars:60 }}</code></td>
+            <td class="small">{{ log.ip_address|default:"—" }}</td>
+          </tr>
+        {% empty %}<tr><td colspan="6" class="text-center text-muted py-4">No activity recorded yet.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+{% block vendor_js %}<script src="https://cdn.jsdelivr.net/npm/simple-datatables@9.0.3/dist/umd/simple-datatables.js" defer></script>{% endblock %}

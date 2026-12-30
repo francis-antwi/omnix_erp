@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}Calendar{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+  <div>
+    <h1 class="h4 mb-1"><i class="bi bi-calendar3 me-2"></i>Calendar</h1>
+    <div class="text-muted small">Company events, holidays, approved leave and project deadlines.</div>
+  </div>
+  <div class="d-flex gap-2 align-items-center">
+    <a class="btn btn-outline-secondary btn-sm" href="?year={{ prev_year }}&month={{ prev_month }}"><i class="bi bi-chevron-left"></i></a>
+    <span class="fw-semibold">{{ month_label }}</span>
+    <a class="btn btn-outline-secondary btn-sm" href="?year={{ next_year }}&month={{ next_month }}"><i class="bi bi-chevron-right"></i></a>
+    <a class="btn btn-primary btn-sm" href="{% url 'calendar_events_create' %}"><i class="bi bi-plus-lg me-1"></i>New event</a>
+  </div>
+</div>
+
+<div class="erp-card mb-3">
+  <div class="erp-cal-wrap">
+  <table class="erp-cal">
+    <thead>
+      <tr>{% for day_name in weekdays %}<th class="text-center small text-muted">{{ day_name }}</th>{% endfor %}</tr>
+    </thead>
+    <tbody>
+      {% for week in weeks %}
+        <tr>
+          {% for day in week %}
+            <td class="{% if not day.in_month %}out{% endif %} {% if day.is_today %}today{% endif %}">
+              <div class="day-num">{{ day.date|date:"j" }}</div>
+              {% for item in day.items %}
+                {% if item.url %}<a class="cal-item" href="{{ item.url }}" title="{{ item.title }}">{{ item.title }}</a>{% else %}<span class="cal-item">{{ item.title }}</span>{% endif %}
+              {% endfor %}
+            </td>
+          {% endfor %}
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <div class="small text-muted mt-2">Months start on Monday. Blue highlight marks today; faded days belong to the next or previous month.</div>
+</div>
+
+<div class="erp-card">
+  <div class="erp-card-header"><h2 class="erp-card-title">Upcoming items</h2><a class="small" href="{% url 'calendar_events_list' %}">All events</a></div>
+  <div class="erp-table-wrap">
+  <table class="table table-sm mb-0">
+    <thead><tr><th>Date</th><th>Title</th><th>Type</th><th>Location</th></tr></thead>
+    <tbody>
+      {% for item in upcoming %}
+        <tr><td class="text-nowrap">{{ item.date }}</td><td>{% if item.url %}<a href="{{ item.url }}">{{ item.title }}</a>{% else %}{{ item.title }}{% endif %}</td><td><span class="badge text-bg-secondary">{{ item.type }}</span></td><td class="small text-muted">{{ item.location|default:"—" }}</td></tr>
+      {% empty %}<tr><td colspan="4" class="text-muted text-center py-3">No upcoming items.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,70 @@
+{% extends "core/detail.html" %}
+{% load erp %}
+{% block title %}{{ object.number }}{% endblock %}
+{% block subtitle %}<span class="me-2">{{ object|status_badge }}</span><span class="text-muted small">{{ object.customer }} · {{ object.order_date }}</span>{% endblock %}
+{% block actions %}
+  <a class="btn btn-outline-secondary" href="{% url 'sales_orders_list' %}"><i class="bi bi-arrow-left me-1"></i>Orders</a>
+  {% if object.status == 'draft' and user|has_perm:"sales.update" %}
+    <form method="post" action="{% url 'sales:order_confirm' object.pk %}">{% csrf_token %}<button class="btn btn-success" type="submit"><i class="bi bi-check2-circle me-1"></i>Confirm order</button></form>
+    <a class="btn btn-primary" href="{% url 'sales_orders_update' object.pk %}"><i class="bi bi-pencil me-1"></i>Edit</a>
+  {% endif %}
+  {% if object.status == 'confirmed' or object.status == 'processing' %}
+    {% if user|has_perm:"sales.create" %}<form method="post" action="{% url 'sales:order_invoice' object.pk %}">{% csrf_token %}<button class="btn btn-primary" type="submit"><i class="bi bi-receipt me-1"></i>Create invoice</button></form>{% endif %}
+  {% endif %}
+{% endblock %}
+{% block detail_content %}
+<div class="row g-3">
+  <div class="col-lg-8">
+    <div class="erp-card mb-3">
+      <div class="erp-card-header"><h2 class="erp-card-title">Line items</h2><span class="badge-soft">{{ items|length }} line(s)</span></div>
+      <div class="erp-table-wrap">
+        <table class="table table-sm mb-0">
+          <thead><tr><th>Description</th><th class="text-end">Qty</th><th class="text-end">Unit price</th><th class="text-end">Disc %</th><th class="text-end">Tax %</th><th class="text-end">Total</th></tr></thead>
+          <tbody>
+            {% for item in items %}
+              <tr><td>{{ item.description }}</td><td class="text-end">{{ item.quantity }}</td><td class="text-end">{{ item.unit_price|currency:object.company.currency }}</td><td class="text-end">{{ item.discount_percent }}</td><td class="text-end">{{ item.tax_rate }}</td><td class="text-end fw-semibold">{{ item.line_total|currency:object.company.currency }}</td></tr>
+            {% empty %}<tr><td colspan="6" class="text-muted text-center py-3">No lines yet.</td></tr>{% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+    {% if object.status == 'draft' and user|has_perm:"sales.update" %}
+      <div class="erp-card mb-3">
+        <h2 class="erp-card-title mb-3">Add a line</h2>
+        <form method="post" action="{% url 'sales:order_add_item' object.pk %}" class="row g-2 align-items-end">
+          {% csrf_token %}
+          {% for field in item_form %}
+            <div class="col-md-4"><label class="form-label small" for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% for error in field.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}</div>
+          {% endfor %}
+          <div class="col-12"><button class="btn btn-primary btn-sm" type="submit"><i class="bi bi-plus-lg me-1"></i>Add line</button></div>
+        </form>
+      </div>
+    {% endif %}
+    <div class="erp-card">
+      <div class="erp-card-header"><h2 class="erp-card-title">Invoices from this order</h2></div>
+      <div class="erp-table-wrap">
+      <table class="table table-sm mb-0">
+        <tbody>
+          {% for invoice in object.invoices.all %}
+            <tr><td class="text-nowrap"><a href="{% url 'sales_invoices_detail' invoice.pk %}">{{ invoice.number }}</a></td><td class="text-nowrap">{{ invoice.invoice_date }}</td><td>{{ invoice|status_badge }}</td><td class="text-end">{{ invoice.total|currency:object.company.currency }}</td></tr>
+          {% empty %}<tr><td class="text-muted text-center py-3">No invoice created yet.</td></tr>{% endfor %}
+        </tbody>
+      </table>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="erp-card">
+      <h2 class="erp-card-title mb-3">Summary</h2>
+      <div class="d-flex justify-content-between small mb-1"><span>Customer</span><strong>{{ object.customer }}</strong></div>
+      <div class="d-flex justify-content-between small mb-1"><span>Delivery date</span><span>{{ object.delivery_date|default:"—" }}</span></div>
+      <div class="d-flex justify-content-between small mb-1"><span>Warehouse</span><span>{{ object.warehouse|default:"—" }}</span></div>
+      <hr>
+      <div class="d-flex justify-content-between small mb-1"><span>Subtotal</span><span>{{ object.subtotal|currency:object.company.currency }}</span></div>
+      <div class="d-flex justify-content-between small mb-1"><span>Tax</span><span>{{ object.tax_amount|currency:object.company.currency }}</span></div>
+      <div class="d-flex justify-content-between fw-bold"><span>Total</span><span>{{ object.total|currency:object.company.currency }}</span></div>
+      {% if object.notes %}<hr><div class="small text-muted">{{ object.notes }}</div>{% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

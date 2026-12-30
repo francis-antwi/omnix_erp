@@ -1,0 +1,404 @@
+{% extends "base.html" %}
+{% load erp humanize %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+{% if no_company %}
+  <div class="erp-card text-center py-5">
+    <h1 class="erp-page-title">No active company</h1>
+    <p class="text-muted">Your account is not linked to a company yet. Ask an administrator to add you to a company, or create a new company account.</p>
+    <a class="btn btn-primary" href="{% url 'accounts:profile' %}">Open profile</a>
+  </div>
+{% else %}
+<div class="dash-head">
+  <div>
+    <h1 class="dash-title">Dashboard</h1>
+    <div class="dash-sub">{{ active_company.name }} · {{ active_company.currency }}</div>
+  </div>
+  <div class="d-flex gap-2 flex-wrap align-items-center">
+    {% if user|has_perm:"pos.view" %}<a class="dash-pill d-none d-md-inline-flex" href="{% url 'pos:terminal' %}"><i class="bi bi-cash-register"></i>POS</a>{% endif %}
+    <a class="dash-pill" href="{% url 'analytics:overview' %}"><i class="bi bi-graph-up-arrow"></i>Analytics</a>
+    {% if user|has_perm:"sales.create" %}<a class="btn btn-primary btn-sm" href="{% url 'sales_invoices_create' %}"><i class="bi bi-plus-lg me-1"></i>New invoice</a>{% endif %}
+    <span class="dash-date-pill"><i class="bi bi-calendar3"></i>{% now "M j, Y" %}</span>
+  </div>
+</div>
+
+<section class="dash-kpis" aria-label="Key numbers">
+  {% for kpi in kpis %}
+  <div class="dash-kpi">
+    <div class="dash-kpi-label">{{ kpi.label }}</div>
+    <div class="dash-kpi-row">
+      <span class="dash-kpi-value">{% if kpi.money %}{{ kpi.value|currency:active_company.currency }}{% else %}{{ kpi.value|intcomma }}{% endif %}</span>
+      {% if kpi.delta is not None %}
+        <span class="dash-delta {% if kpi.delta >= 0 %}up{% else %}down{% endif %}"><i class="bi {% if kpi.delta >= 0 %}bi-caret-up-fill{% else %}bi-caret-down-fill{% endif %}"></i>{{ kpi.delta|floatformat:1 }}%</span>
+      {% else %}
+        <span class="dash-delta flat">—</span>
+      {% endif %}
+    </div>
+    <div class="dash-spark"><canvas data-spark-line="{{ kpi.spark }}" data-spark-money="{% if kpi.money %}1{% else %}0{% endif %}"></canvas></div>
+  </div>
+  {% endfor %}
+</section>
+
+<div class="dash-grid">
+  <section class="dash-panel" aria-label="Sales overview">
+    <div class="dash-panel-head">
+      <h2 class="dash-panel-title">Sales Overview</h2>
+      <span class="dash-chip">{{ period_label|default:"Last 12 months" }}</span>
+    </div>
+    {% if has_sales_data %}
+      <div class="dash-chart"><canvas id="chart-sales"></canvas></div>
+    {% else %}
+      <div class="dash-empty">
+        <span class="dash-empty-icon"><i class="bi bi-graph-up"></i></span>
+        <div class="dash-empty-title">No sales yet</div>
+        <div class="dash-empty-text">Revenue and profit appear here after you post invoices.</div>
+      </div>
+    {% endif %}
+  </section>
+
+  <section class="dash-panel" aria-label="Top products">
+    <div class="dash-panel-head">
+      <h2 class="dash-panel-title">Top Products</h2>
+      <span class="dash-chip">By revenue</span>
+    </div>
+    {% if top_products %}
+      <div class="dash-products">
+        {% for product in top_products %}
+        <div class="dash-product">
+          <div class="dash-product-row">
+            <span class="dash-product-name">{{ product.name }}</span>
+            <span class="dash-product-value">{{ product.total|currency:active_company.currency }}</span>
+          </div>
+          <div class="dash-bar"><span style="width: {{ product.pct }}%"></span></div>
+        </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="dash-empty">
+        <span class="dash-empty-icon"><i class="bi bi-box-seam"></i></span>
+        <div class="dash-empty-title">No product sales yet</div>
+        <div class="dash-empty-text">Products appear here after you post invoices with line items.</div>
+      </div>
+    {% endif %}
+  </section>
+</div>
+
+<div class="dash-grid even">
+  <section class="dash-panel" aria-label="Recent orders">
+    <div class="dash-panel-head">
+      <h2 class="dash-panel-title">Recent Orders</h2>
+      <a class="dash-pill small" href="{% url 'sales_invoices_list' %}">View all</a>
+    </div>
+    {% if recent_orders %}
+      <div class="table-responsive">
+        <table class="table dash-table mb-0">
+          <thead><tr><th>Invoice</th><th>Customer</th><th class="text-end">Total</th><th>Status</th></tr></thead>
+          <tbody>
+            {% for invoice in recent_orders %}
+            <tr>
+              <td>{% if user|has_perm:"sales.view" %}<a href="{% url 'sales_invoices_detail' invoice.pk %}">{{ invoice.number }}</a>{% else %}{{ invoice.number }}{% endif %}</td>
+              <td>{{ invoice.customer_name }}</td>
+              <td class="text-end">{{ invoice.total|currency:active_company.currency }}</td>
+              <td>
+                {% if invoice.status == "paid" %}<span class="dash-status success">Paid</span>
+                {% elif invoice.status == "overdue" %}<span class="dash-status danger">Overdue</span>
+                {% elif invoice.status == "posted" %}<span class="dash-status info">Posted</span>
+                {% elif invoice.status == "partial" %}<span class="dash-status warn">Partial</span>
+                {% else %}<span class="dash-status muted">{{ invoice.get_status_display }}</span>{% endif %}
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="dash-empty">
+        <span class="dash-empty-icon"><i class="bi bi-receipt"></i></span>
+        <div class="dash-empty-title">No orders yet</div>
+        <div class="dash-empty-text">Invoices you create will appear here.</div>
+      </div>
+    {% endif %}
+  </section>
+
+  <section class="dash-panel" aria-label="Activity feed">
+    <div class="dash-panel-head">
+      <h2 class="dash-panel-title">Activity Feed</h2>
+      <a class="dash-pill small" href="{% url 'audit:audit_activity_list' %}">View all</a>
+    </div>
+    {% if recent_activity %}
+      <div class="dash-feed">
+        {% for log in recent_activity %}
+        <div class="dash-feed-item">
+          <span class="dash-feed-icon"><i class="bi {{ log.action_icon }}"></i></span>
+          <div class="dash-feed-body">
+            <div class="dash-feed-text"><strong>{% if log.user %}{{ log.user.get_full_name|default:log.user.email }}{% else %}System{% endif %}</strong> {{ log.action_label }}{% if log.object_repr %} <span class="dash-feed-object">{{ log.object_repr }}</span>{% endif %}</div>
+            <span class="dash-feed-time" title="{{ log.created_at|date:'M j, Y H:i' }}">{{ log.created_at|naturaltime }}</span>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="dash-empty">
+        <span class="dash-empty-icon"><i class="bi bi-activity"></i></span>
+        <div class="dash-empty-title">No activity yet</div>
+        <div class="dash-empty-text">Actions taken by your team will appear here.</div>
+      </div>
+    {% endif %}
+  </section>
+</div>
+
+<div class="dash-grid even mt-3">
+  <section class="dash-panel" aria-label="Reports and masters">
+    <div class="dash-panel-head">
+      <h2 class="dash-panel-title">Reports &amp; Masters</h2>
+      <a class="dash-pill small" href="{% url 'analytics:overview' %}">Analytics</a>
+    </div>
+    <div class="dash-links">
+      <div class="dash-link-group">
+        <h3 class="dash-link-title">Finance</h3>
+        <div class="dash-link-list">
+          {% if user|has_perm:"sales.view" %}<a class="dash-link" href="{% url 'sales_invoices_list' %}"><span>Sales Invoices</span><i class="bi bi-arrow-right"></i></a>{% endif %}
+          {% if user|has_perm:"procurement.view" %}<a class="dash-link" href="{% url 'procurement_purchase-orders_list' %}"><span>Payables</span><i class="bi bi-arrow-right"></i></a>{% endif %}
+          {% if user|has_perm:"accounting.view" %}<a class="dash-link" href="{% url 'accounting_accounts_list' %}"><span>Chart of Accounts</span><i class="bi bi-arrow-right"></i></a>{% endif %}
+          {% if user|has_perm:"accounting.view" %}<a class="dash-link" href="{% url 'accounting_budgets_list' %}"><span>Budgets</span><i class="bi bi-arrow-right"></i></a>{% endif %}
+        </div>
+      </div>
+      <div class="dash-link-group">
+        <h3 class="dash-link-title">Stock</h3>
+        <div class="dash-link-list">
+          {% if user|has_perm:"inventory.view" %}<a class="dash-link" href="{% url 'inventory_stock_list' %}"><span>Stock Overview</span><i class="bi bi-arrow-right"></i></a>{% endif %}
+          {% if user|has_perm:"inventory.view" %}<a class="dash-link" href="{% url 'inventory_categories_list' %}"><span>Product Categories</span><i class="bi bi-arrow-right"></i></a>{% endif %}
+          {% if user|has_perm:"warehouse.view" %}<a class="dash-link" href="{% url 'inventory_transfers_list' %}"><span>Stock Transfers</span><i class="bi bi-arrow-right"></i></a>{% endif %}
+          {% if user|has_perm:"inventory.view" %}<a class="dash-link" href="{% url 'inventory_moves_list' %}"><span>Stock Movements</span><i class="bi bi-arrow-right"></i></a>{% endif %}
+        </div>
+      </div>
+      <div class="dash-link-group">
+        <h3 class="dash-link-title">CRM</h3>
+        <div class="dash-link-list">
+          {% if user|has_perm:"crm.view" %}<a class="dash-link" href="{% url 'crm_leads_list' %}"><span>Leads Management</span><i class="bi bi-arrow-right"></i></a>{% endif %}
+          {% if user|has_perm:"crm.view" %}<a class="dash-link" href="{% url 'crm_opportunities_list' %}"><span>Opportunities</span><i class="bi bi-arrow-right"></i></a>{% endif %}
+          {% if user|has_perm:"customers.view" %}<a class="dash-link" href="{% url 'customers_customers_list' %}"><span>Customer Profiles</span><i class="bi bi-arrow-right"></i></a>{% endif %}
+          {% if user|has_perm:"crm.view" %}<a class="dash-link" href="{% url 'crm_contacts_list' %}"><span>Contacts</span><i class="bi bi-arrow-right"></i></a>{% endif %}
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="dash-panel" aria-label="Insights">
+    <div class="dash-panel-head">
+      <h2 class="dash-panel-title">Insights</h2>
+      <a class="dash-pill small" href="{% url 'analytics:overview' %}">Analytics</a>
+    </div>
+    {% if insights %}
+      <div class="dash-insights">
+        {% for insight in insights %}
+        <div class="dash-insight">
+          <span class="dash-dot {{ insight.level }}"></span>
+          <div>
+            <div class="dash-insight-title">{{ insight.title }}</div>
+            <div class="dash-insight-body">{{ insight.body }}</div>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="dash-empty">
+        <span class="dash-empty-icon"><i class="bi bi-lightbulb"></i></span>
+        <div class="dash-empty-title">No insights yet</div>
+        <div class="dash-empty-text">Insights appear here when there is enough data to analyse.</div>
+      </div>
+    {% endif %}
+  </section>
+</div>
+
+<div class="dash-grid even mt-3">
+  <section class="dash-panel" aria-label="Expense breakdown">
+    <div class="dash-panel-head">
+      <h2 class="dash-panel-title">Expense Breakdown</h2>
+      <span class="dash-chip">By account</span>
+    </div>
+    {% if metrics.expense_breakdown %}
+      <div class="erp-chart"><canvas id="chart-expenses"></canvas></div>
+    {% else %}
+      <div class="dash-empty">
+        <span class="dash-empty-icon"><i class="bi bi-pie-chart"></i></span>
+        <div class="dash-empty-title">No expenses yet</div>
+        <div class="dash-empty-text">Posted expense entries will be grouped by account here.</div>
+      </div>
+    {% endif %}
+  </section>
+
+  <section class="dash-panel" aria-label="Sales forecast and upcoming">
+    <div class="dash-panel-head">
+      <h2 class="dash-panel-title">Sales Forecast</h2>
+      <span class="dash-chip">{{ forecast.method|enum_label }}</span>
+    </div>
+    <div class="erp-table-wrap mb-3">
+    <table class="table table-sm dash-table mb-0">
+      <thead><tr><th>Month</th><th class="text-end">Forecast</th></tr></thead>
+      <tbody>
+        {% for row in forecast.forecast %}
+          <tr><td>{{ row.month }}</td><td class="text-end fw-semibold">{{ row.value|currency:active_company.currency }}</td></tr>
+        {% empty %}
+          <tr><td colspan="2" class="text-muted text-center py-3">Not enough history to build a forecast.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    </div>
+    <div class="dash-upcoming">
+      <div class="dash-upcoming-head"><i class="bi bi-calendar-event"></i><span>Upcoming</span><a href="{% url 'calendar:month' %}">Open calendar</a></div>
+      {% for item in upcoming %}
+        <div class="dash-upcoming-item">{{ item.title }} <span>· {{ item.when }}</span></div>
+      {% empty %}
+        <div class="dash-upcoming-item text-muted">Nothing scheduled in the next 7 days.</div>
+      {% endfor %}
+    </div>
+  </section>
+</div>
+
+{{ chart_months|json_script:"chart-data" }}
+{{ metrics.expense_breakdown|json_script:"expense-breakdown" }}
+{% endif %}
+{% endblock %}
+{% block vendor_js %}{% if not no_company %}<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.5/dist/chart.umd.min.js" defer></script>{% endif %}{% endblock %}
+{% block extra_js %}
+{% if not no_company %}
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+  if (!window.Chart) return;
+  const months = JSON.parse(document.getElementById("chart-data").textContent);
+  const breakdown = JSON.parse(document.getElementById("expense-breakdown").textContent);
+  const symbol = "{{ active_company.currency|escapejs }} ";
+  const root = document.documentElement;
+  const css = (name) => getComputedStyle(root).getPropertyValue(name).trim();
+  const money = (v) => symbol + Number(v || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const compact = (v) => {
+    const n = Number(v || 0);
+    const sign = n < 0 ? "-" : "";
+    const abs = Math.abs(n);
+    if (abs >= 1000) return sign + symbol + Intl.NumberFormat(undefined, { notation: "compact", maximumFractionDigits: 1 }).format(abs);
+    return sign + symbol + Number(abs.toFixed(2)).toLocaleString(undefined, { maximumFractionDigits: 2 });
+  };
+  const withAlpha = (color, alpha) => {
+    const value = (color || "").trim();
+    if (value.charAt(0) === "#") {
+      const hex = value.length === 4 ? value.replace(/([0-9a-f])/gi, "$1$1").slice(1) : value.slice(1);
+      const n = parseInt(hex, 16);
+      return "rgba(" + ((n >> 16) & 255) + "," + ((n >> 8) & 255) + "," + (n & 255) + "," + alpha + ")";
+    }
+    if (value.indexOf("rgb(") === 0) return value.replace("rgb(", "rgba(").replace(")", ", " + alpha + ")");
+    return value;
+  };
+  const dark = () => root.getAttribute("data-theme") === "dark";
+  const palette = () => ({
+    blue: css("--erp-primary") || "#4F46E5",
+    green: css("--erp-green") || "#16A34A",
+    red: css("--erp-pink") || "#DC2626",
+    accent: dark() ? "#A78BFA" : "#8B5CF6",
+    amber: dark() ? "#FBBF24" : "#D97706",
+    grid: dark() ? "rgba(255,255,255,.07)" : "rgba(17,24,39,.07)",
+    text: css("--erp-text"),
+    muted: css("--erp-muted"),
+    surface: css("--erp-surface"),
+  });
+  const fontFamily = "'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif";
+  Chart.defaults.font.family = fontFamily;
+  Chart.defaults.font.size = 11;
+
+  // KPI sparklines
+  const sparks = [];
+  document.querySelectorAll("[data-spark-line]").forEach((canvas) => {
+    const key = canvas.getAttribute("data-spark-line");
+    const p = palette();
+    const c = new Chart(canvas, {
+      type: "line",
+      data: {
+        labels: months.map((r) => r.label),
+        datasets: [{ data: months.map((r) => r[key]), borderColor: p.blue, backgroundColor: withAlpha(p.blue, dark() ? 0.18 : 0.1), borderWidth: 2, tension: 0.4, pointRadius: 0, fill: true }],
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false, animation: false,
+        plugins: { legend: { display: false }, tooltip: { enabled: false } },
+        scales: { x: { display: false }, y: { display: false, beginAtZero: true } },
+      },
+    });
+    sparks.push({ chart: c });
+  });
+
+  // Sales overview line chart
+  const salesCanvas = document.getElementById("chart-sales");
+  let salesChart = null;
+  function buildSales() {
+    if (!salesCanvas) return;
+    const p = palette();
+    if (salesChart) salesChart.destroy();
+    salesChart = new Chart(salesCanvas, {
+      type: "line",
+      data: {
+        labels: months.map((r) => r.label),
+        datasets: [
+          { label: "Revenue", data: months.map((r) => r.revenue), borderColor: p.blue, backgroundColor: withAlpha(p.blue, dark() ? 0.18 : 0.1), borderWidth: 2, tension: 0.35, pointRadius: 0, pointHoverRadius: 4, pointBackgroundColor: p.blue, pointBorderColor: p.surface, fill: true, yAxisID: "y" },
+          { label: "Profit", data: months.map((r) => r.profit), borderColor: p.green, backgroundColor: "transparent", borderWidth: 2, tension: 0.35, pointRadius: 0, pointHoverRadius: 4, pointBackgroundColor: p.green, pointBorderColor: p.surface, fill: false, yAxisID: "y" },
+        ],
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false, interaction: { mode: "index", intersect: false },
+        plugins: {
+          legend: { display: true, position: "top", align: "end", labels: { color: p.muted, usePointStyle: true, pointStyle: "rectRounded", boxWidth: 8, boxHeight: 8, padding: 14, font: { size: 11, weight: 500 } } },
+          tooltip: { backgroundColor: "#111827", titleColor: "#F9FAFB", bodyColor: "#E5E7EB", padding: 10, cornerRadius: 8, boxPadding: 4, usePointStyle: true, callbacks: { label: (c) => " " + c.dataset.label + ": " + money(c.raw) } },
+        },
+        scales: {
+          x: { ticks: { color: p.muted, font: { size: 11 } }, grid: { display: false }, border: { display: false } },
+          y: {
+            beginAtZero: true,
+            afterBuildTicks: (axis) => {
+              const step = Math.ceil(axis.ticks.length / 5);
+              const zero = Math.max(0, axis.ticks.findIndex((t) => t.value === 0));
+              if (step > 1) axis.ticks = axis.ticks.filter((_, i) => (i - zero) % step === 0);
+            },
+            ticks: { color: p.muted, font: { size: 11 }, padding: 8, callback: (v) => compact(v) },
+            grid: { color: p.grid, drawTicks: false }, border: { display: false },
+          },
+        },
+      },
+    });
+  }
+
+  // Expense doughnut
+  const expCanvas = document.getElementById("chart-expenses");
+  let expChart = null;
+  function buildExpense() {
+    if (!expCanvas) return;
+    const p = palette();
+    const colors = [p.blue, p.green, p.accent, p.amber, p.red, "#64748B"];
+    if (expChart) expChart.destroy();
+    expChart = new Chart(expCanvas, {
+      type: "doughnut",
+      data: { labels: breakdown.map((b) => b.name), datasets: [{ data: breakdown.map((b) => b.amount), backgroundColor: colors, borderWidth: 0, hoverOffset: 4 }] },
+      options: {
+        responsive: true, maintainAspectRatio: false, cutout: "64%",
+        plugins: {
+          legend: { position: "bottom", labels: { color: p.muted, usePointStyle: true, pointStyle: "rectRounded", boxWidth: 8, boxHeight: 8, padding: 12, font: { size: 11, weight: 500 } } },
+          tooltip: { backgroundColor: "#111827", titleColor: "#F9FAFB", bodyColor: "#E5E7EB", padding: 10, cornerRadius: 8, callbacks: { label: (c) => " " + c.label + ": " + money(c.raw) } },
+        },
+      },
+    });
+  }
+
+  buildSales();
+  buildExpense();
+  document.dispatchEvent(new CustomEvent("erp:charts-ready"));
+  document.addEventListener("erp:theme-changed", () => {
+    const p = palette();
+    sparks.forEach(({ chart }) => {
+      chart.data.datasets[0].borderColor = p.blue;
+      chart.data.datasets[0].backgroundColor = withAlpha(p.blue, dark() ? 0.18 : 0.1);
+      chart.update();
+    });
+    buildSales();
+    buildExpense();
+  });
+});
+</script>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}{% if target %}Edit user{% else %}New user{% endif %} · Developer{% endblock %}
+{% block content %}
+<div class="erp-card">
+  <div class="erp-card-header flex-wrap gap-2">
+    <h1 class="erp-card-title"><i class="bi bi-person-gear me-2"></i>{% if target %}Edit user{% else %}New user{% endif %}</h1>
+    <a class="btn btn-sm btn-outline-secondary" href="{% url 'developer:users' %}"><i class="bi bi-arrow-left me-1"></i>All users</a>
+  </div>
+  {% include "developer/_nav.html" %}
+  {% if form.non_field_errors %}<div class="alert alert-danger py-2">{% for error in form.non_field_errors %}<div>{{ error }}</div>{% endfor %}</div>{% endif %}
+  <form method="post" novalidate>
+    {% csrf_token %}
+    <div class="row g-3">
+      <div class="col-12 col-md-6">
+        <label class="form-label" for="{{ form.email.id_for_label }}">Email</label>{{ form.email }}
+        {% for error in form.email.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+      </div>
+      <div class="col-12 col-md-6">
+        <label class="form-label" for="{{ form.company.id_for_label }}">Company</label>{{ form.company }}
+        {% for error in form.company.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+      </div>
+      <div class="col-12 col-md-6">
+        <label class="form-label" for="{{ form.first_name.id_for_label }}">First name</label>{{ form.first_name }}
+        {% for error in form.first_name.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+      </div>
+      <div class="col-12 col-md-6">
+        <label class="form-label" for="{{ form.last_name.id_for_label }}">Last name</label>{{ form.last_name }}
+        {% for error in form.last_name.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+      </div>
+      <div class="col-12 col-md-6">
+        <label class="form-label" for="{{ form.phone.id_for_label }}">Phone</label>{{ form.phone }}
+        {% for error in form.phone.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+      </div>
+      <div class="col-12 col-md-6">
+        <label class="form-label" for="{{ form.role.id_for_label }}">Role</label>{{ form.role }}
+        {% for error in form.role.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+      </div>
+      <div class="col-12 col-md-6">
+        <label class="form-label" for="{{ form.password.id_for_label }}">Password</label>{{ form.password }}
+        <div class="form-text">{{ form.password.help_text }}</div>
+        {% for error in form.password.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+      </div>
+      <div class="col-12 col-md-6 d-flex flex-column justify-content-end gap-2">
+        <div class="form-check">{{ form.is_active }}<label class="form-check-label" for="{{ form.is_active.id_for_label }}">Active (can sign in)</label></div>
+        <div class="form-check">{{ form.is_staff }}<label class="form-check-label" for="{{ form.is_staff.id_for_label }}">Staff (Django admin access)</label></div>
+        <div class="form-check">{{ form.is_superuser }}<label class="form-check-label" for="{{ form.is_superuser.id_for_label }}">Superuser (developer dashboard access)</label></div>
+      </div>
+    </div>
+    <div class="d-flex gap-2 mt-4 flex-wrap">
+      <button class="btn btn-primary" type="submit"><i class="bi bi-check2 me-1"></i>{% if target %}Save user{% else %}Create user{% endif %}</button>
+      <a class="btn btn-outline-secondary" href="{% url 'developer:users' %}">Cancel</a>
+    </div>
+  </form>
+</div>
+{% endblock %}
