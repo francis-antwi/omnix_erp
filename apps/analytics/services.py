@@ -8,6 +8,7 @@ from django.db.models import Count, F, Sum
 from django.utils import timezone
 
 from apps.analytics.ai import AIProviderError, get_ai_provider
+from apps.analytics.tools import TOOL_DEFINITIONS, execute_tool
 
 logger = logging.getLogger(__name__)
 
@@ -363,10 +364,21 @@ def assistant_reply(question: str, company, user=None) -> dict:
     if provider.name != "local":
         try:
             system = (
-                "You are the Omnix assistant. Answer with concise, accurate business insights. "
+                "You are the Omnix ERP assistant. You can read and act on system data using the provided tools. "
+                "Always confirm destructive actions before executing them. Answer concisely with key numbers. "
                 "Use only the company context provided; if data is missing, say so."
             )
-            answer = provider.complete(question, system=system, context={**ctx, "local_answer": local})
+
+            def executor(name, params):
+                return execute_tool(name, company, user, params)
+
+            answer = provider.complete_with_tools(
+                question,
+                system=system,
+                context={**ctx, "local_answer": local},
+                tools=TOOL_DEFINITIONS,
+                tool_executor=executor,
+            )
         except AIProviderError as exc:
             logger.warning("AI provider failed, using local answer: %s", exc)
             answer = local

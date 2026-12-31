@@ -5,6 +5,9 @@ computed by the local statistical engine (services.local_answer). When an
 OpenAI-compatible API key is configured (AI_PROVIDER=openai, AI_API_KEY, ...),
 ``OpenAICompatibleProvider`` calls the chat completions endpoint with the ERP
 context embedded in the prompt and falls back to local answers on failure.
+
+OpenAI-compatible providers also support function/tool calling so the assistant
+can read and act on system data.
 """
 
 import json
@@ -12,6 +15,7 @@ import logging
 import urllib.error
 import urllib.request
 from abc import ABC, abstractmethod
+from typing import Any, Callable
 
 from django.conf import settings
 
@@ -34,6 +38,18 @@ class AIProvider(ABC):
     @abstractmethod
     def summarize(self, text: str, instruction: str = "") -> str:
         """Return a short summary of a text block."""
+
+    def complete_with_tools(
+        self,
+        prompt: str,
+        system: str = "",
+        context: dict | None = None,
+        tools: list[dict] | None = None,
+        tool_executor: Callable[[str, dict], dict] | None = None,
+        max_rounds: int = 6,
+    ) -> str:
+        """Default: ignore tools and use complete()."""
+        return self.complete(prompt, system=system, context=context)
 
 
 class LocalAIProvider(AIProvider):
@@ -63,16 +79,16 @@ class OpenAICompatibleProvider(AIProvider):
 
     name = "openai-compatible"
 
-    def __init__(self, api_key: str | None = None, base_url: str | None = None, model: str | None = None, timeout: int = 30):
+    def __init__(self, api_key: str | None = None, base_url: str | None = None, model: str | None = None, timeout: int = 60):
         self.api_key = api_key or settings.AI_API_KEY
         self.base_url = (base_url or settings.AI_BASE_URL).rstrip("/")
         self.model = model or settings.AI_MODEL
         self.timeout = timeout
 
-    def _chat(self, messages: list[dict], max_tokens: int = 500) -> str:
+    def _post(self, body: dict) -> dict:
         if not self.api_key:
             raise AIProviderError("AI_API_KEY is not configured.")
-        payload = json.dumps({"model": self.model, "messages": messages, "temperature": 0.2, "max_tokens": max_tokens}).encode()
+        payload = json.dumps(body).encode()
         request = urllib.request.Request(
             f"{self.base_url}/chat/completions",
             data=payload,
@@ -84,8 +100,21 @@ class OpenAICompatibleProvider(AIProvider):
                 data = json.loads(response.read().decode())
         except (urllib.error.URLError, urllib.error.HTTPError, TimeoutError, ValueError) as exc:
             raise AIProviderError(f"AI provider request failed: {exc}") from exc
+        return data
+
+    def _chat_once(self, messages: list[dict], max_tokens: int = 800, tools: list[dict] | None = None) -> dict:
+        body: dict[str, Any] = {
+            "model": self.model,
+            "messages": messages,
+            "temperature": 0.2,
+            "max_tokens": max_tokens,
+        }
+        if tools:
+            body["tools"] = tools
+            body["tool_choice"] = "auto"
+        data = self._post(body)
         try:
-            return data["choices"][0]["message"]["content"].strip()
+            return data["choices"][0]["message"]
         except (KeyError, IndexError, TypeError) as exc:
             raise AIProviderError("AI provider returned an unexpected response.") from exc
 
@@ -99,7 +128,49 @@ class OpenAICompatibleProvider(AIProvider):
             {"role": "system", "content": (system or "You are the ERP assistant. Answer with concise, accurate business insights using only the provided context.") + context_text},
             {"role": "user", "content": prompt},
         ]
-        return self._chat(messages)
+        try:
+            msg = self._chat_once(messages)
+            return (msg.get("content") or "").strip() or "No response."
+        except AIProviderError as exc:
+            raise
+
+    def complete_with_tools(
+        self,
+        prompt: str,
+        system: str = "",
+        context: dict | None = None,
+        tools: list[dict] | None = None,
+        tool_executor: Callable[[str, dict], dict] | None = None,
+        max_rounds: int = 6,
+    ) -> str:
+        """Run a tool-calling loop and return the final text answer."""
+        context_text = ""
+        if context:
+            safe_context = {k: v for k, v in context.items() if k not in {"local_answer", "rows"} and not isinstance(v, (list, dict))}
+            context_text = f"\n\nCompany context (JSON): {json.dumps(safe_context, default=str)}"
+        system_msg = (system or "You are the Omnix ERP assistant. You can read and act on system data using the provided tools. Always confirm destructive actions before executing them. Answer concisely.") + context_text
+        messages: list[dict] = [{"role": "system", "content": system_msg}, {"role": "user", "content": prompt}]
+        for _ in range(max_rounds):
+            msg = self._chat_once(messages, tools=tools)
+            tool_calls = msg.get("tool_calls") or []
+            if not tool_calls:
+                return (msg.get("content") or "").strip() or "Done."
+            messages.append(msg)
+            for tc in tool_calls:
+                fn = tc.get("function", {})
+                name = fn.get("name")
+                try:
+                    args = json.loads(fn.get("arguments") or "{}")
+                except json.JSONDecodeError:
+                    args = {}
+                result = {"error": "no executor"} if tool_executor is None else tool_executor(name, args)
+                messages.append({
+                    "role": "tool",
+                    "tool_call_id": tc.get("id"),
+                    "name": name,
+                    "content": json.dumps(result, default=str),
+                })
+        return "Reached maximum tool rounds."
 
     def summarize(self, text: str, instruction: str = "") -> str:
         """Ask the model for a short summary."""
@@ -107,7 +178,11 @@ class OpenAICompatibleProvider(AIProvider):
             {"role": "system", "content": instruction or "Summarise the following report in 3-5 short sentences."},
             {"role": "user", "content": text[:6000]},
         ]
-        return self._chat(messages, max_tokens=300)
+        try:
+            msg = self._chat_once(messages, max_tokens=300)
+            return (msg.get("content") or "").strip() or "No summary."
+        except AIProviderError:
+            raise
 
 
 def get_ai_provider() -> AIProvider:
